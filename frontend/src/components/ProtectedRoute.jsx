@@ -1,20 +1,13 @@
 // ProtectedRoute.jsx — Redirects to /login if not authenticated
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import PageLoader from './PageLoader';
 
 export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    // Show a minimal loading state while we verify the token
-    return (
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        minHeight: '100vh', fontSize: '1rem', color: 'var(--color-text-secondary)'
-      }}>
-        Loading…
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!user) {

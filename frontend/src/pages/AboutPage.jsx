@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
-import Footer from '../components/Footer';
+import LazyFooter from '../components/LazyFooter';
+import LazySection from '../components/LazySection';
 
 const IMPACT_METRICS = [
   { val: '12', lbl: 'Verified Partner Homes & Missions' },
@@ -120,79 +121,83 @@ export default function AboutPage() {
           </div>
 
           {/* Core Values Section */}
-          <div style={{ marginBottom: 'var(--space-16)' }}>
-            <div style={{ textAlign: 'center', marginBottom: 'var(--space-8)' }}>
-              <h2>Our Core Values</h2>
-            </div>
-            <div className="grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 'var(--space-6)' }}>
-              {CORE_VALUES.map(v => (
-                <div key={v.title} className="card" style={{ padding: 'var(--space-6)', textAlign: 'center', borderRadius: 'var(--radius-xl)' }}>
-                  <div style={{ color: 'var(--color-primary)', marginBottom: 'var(--space-3)', display: 'flex', justifyContent: 'center' }}>
-                    {v.icon}
-                  </div>
-                  <h4 style={{ fontSize: 'var(--font-size-md)', marginBottom: 'var(--space-2)' }}>{v.title}</h4>
-                  <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>{v.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Contact & Inquiries */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-8)', alignItems: 'start' }}>
-            <div className="form-wrapper" style={{ background: 'var(--surface-card)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-md)', padding: 'var(--space-8)' }}>
-              <h3 style={{ fontSize: 'var(--font-size-xl)', marginBottom: 'var(--space-2)' }}>Get in Touch</h3>
-              <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-6)' }}>
-                Have questions or need assistance with a large donation pickup? Send us a message.
-              </p>
-              {success && (
-                <div className="form-success visible" role="alert" style={{ marginBottom: 'var(--space-4)' }}>
-                  {success}
-                </div>
-              )}
-              <form id="contact-form" noValidate onSubmit={handleSubmit}>
-                {[
-                  { id: 'name', label: 'Full Name', type: 'text', placeholder: 'Your name' },
-                  { id: 'email', label: 'Email Address', type: 'email', placeholder: 'you@example.com' },
-                  { id: 'subject', label: 'Subject', type: 'text', placeholder: 'e.g. Bulk Winter Cloth Drive / NGO Listing' }
-                ].map(f => (
-                  <div key={f.id} className={`form-group${errors[f.id] ? ' has-error' : ''}`}>
-                    <label htmlFor={`contact-${f.id}`}>{f.label} <span className="required">*</span></label>
-                    <input type={f.type} id={`contact-${f.id}`} className="form-input" placeholder={f.placeholder} value={contactForm[f.id]} onChange={setField(f.id)} required />
-                    {errors[f.id] && <span className="form-error">{errors[f.id]}</span>}
+          <LazySection minHeight={260}>
+            <div style={{ marginBottom: 'var(--space-16)' }}>
+              <div style={{ textAlign: 'center', marginBottom: 'var(--space-8)' }}>
+                <h2>Our Core Values</h2>
+              </div>
+              <div className="grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 'var(--space-6)' }}>
+                {CORE_VALUES.map(v => (
+                  <div key={v.title} className="card" style={{ padding: 'var(--space-6)', textAlign: 'center', borderRadius: 'var(--radius-xl)' }}>
+                    <div style={{ color: 'var(--color-primary)', marginBottom: 'var(--space-3)', display: 'flex', justifyContent: 'center' }}>
+                      {v.icon}
+                    </div>
+                    <h4 style={{ fontSize: 'var(--font-size-md)', marginBottom: 'var(--space-2)' }}>{v.title}</h4>
+                    <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>{v.desc}</p>
                   </div>
                 ))}
-                <div className={`form-group${errors.message ? ' has-error' : ''}`}>
-                  <label htmlFor="contact-message">Message <span className="required">*</span></label>
-                  <textarea id="contact-message" className="form-textarea" rows="4" placeholder="Tell us how we can help..." value={contactForm.message} onChange={setField('message')} required></textarea>
-                  {errors.message && <span className="form-error">{errors.message}</span>}
-                </div>
-                <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%', justifyContent: 'center' }}>
-                  Send Message →
-                </button>
-              </form>
-            </div>
-
-            {/* Helpdesk Contacts */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-              {[
-                { title: 'General Inquiries', desc: 'Questions about doorstep pickup or volunteer drives.', email: 'support@ivolunteer.org' },
-                { title: 'NGO Listing & Verification', desc: 'Run a shelter or charitable home in Tricity or Punjab? Get verified and listed.', email: 'partners@ivolunteer.org' }
-              ].map(c => (
-                <div key={c.title} className="card" style={{ padding: 'var(--space-6)', borderRadius: 'var(--radius-xl)' }}>
-                  <h4 style={{ fontSize: 'var(--font-size-md)', marginBottom: 4 }}>{c.title}</h4>
-                  <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 8 }}>{c.desc}</p>
-                  <a href={`mailto:${c.email}`} style={{ color: 'var(--color-primary)', fontWeight: 600, fontSize: 'var(--font-size-sm)' }}>{c.email}</a>
-                </div>
-              ))}
-              <div style={{ background: 'var(--color-warning-bg)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-4)', fontSize: 'var(--font-size-xs)', color: 'var(--color-text)' }}>
-                <div style={{ fontWeight: 700, color: 'var(--color-accent-dark)', marginBottom: 4 }}>Important Donor Advisory</div>
-                iVolunteer coordinates material goods (clothes, food grains, books, medicines) and volunteer service hours only. We do not solicit or process direct cash transfers or money wires.
               </div>
             </div>
-          </div>
+          </LazySection>
+
+          {/* Contact & Inquiries */}
+          <LazySection minHeight={420}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-8)', alignItems: 'start' }}>
+              <div className="form-wrapper" style={{ background: 'var(--surface-card)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-md)', padding: 'var(--space-8)' }}>
+                <h3 style={{ fontSize: 'var(--font-size-xl)', marginBottom: 'var(--space-2)' }}>Get in Touch</h3>
+                <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-6)' }}>
+                  Have questions or need assistance with a large donation pickup? Send us a message.
+                </p>
+                {success && (
+                  <div className="form-success visible" role="alert" style={{ marginBottom: 'var(--space-4)' }}>
+                    {success}
+                  </div>
+                )}
+                <form id="contact-form" noValidate onSubmit={handleSubmit}>
+                  {[
+                    { id: 'name', label: 'Full Name', type: 'text', placeholder: 'Your name' },
+                    { id: 'email', label: 'Email Address', type: 'email', placeholder: 'you@example.com' },
+                    { id: 'subject', label: 'Subject', type: 'text', placeholder: 'e.g. Bulk Winter Cloth Drive / NGO Listing' }
+                  ].map(f => (
+                    <div key={f.id} className={`form-group${errors[f.id] ? ' has-error' : ''}`}>
+                      <label htmlFor={`contact-${f.id}`}>{f.label} <span className="required">*</span></label>
+                      <input type={f.type} id={`contact-${f.id}`} className="form-input" placeholder={f.placeholder} value={contactForm[f.id]} onChange={setField(f.id)} required />
+                      {errors[f.id] && <span className="form-error">{errors[f.id]}</span>}
+                    </div>
+                  ))}
+                  <div className={`form-group${errors.message ? ' has-error' : ''}`}>
+                    <label htmlFor="contact-message">Message <span className="required">*</span></label>
+                    <textarea id="contact-message" className="form-textarea" rows="4" placeholder="Tell us how we can help..." value={contactForm.message} onChange={setField('message')} required></textarea>
+                    {errors.message && <span className="form-error">{errors.message}</span>}
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%', justifyContent: 'center' }}>
+                    Send Message →
+                  </button>
+                </form>
+              </div>
+
+              {/* Helpdesk Contacts */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                {[
+                  { title: 'General Inquiries', desc: 'Questions about doorstep pickup or volunteer drives.', email: 'support@ivolunteer.org' },
+                  { title: 'NGO Listing & Verification', desc: 'Run a shelter or charitable home in Tricity or Punjab? Get verified and listed.', email: 'partners@ivolunteer.org' }
+                ].map(c => (
+                  <div key={c.title} className="card" style={{ padding: 'var(--space-6)', borderRadius: 'var(--radius-xl)' }}>
+                    <h4 style={{ fontSize: 'var(--font-size-md)', marginBottom: 4 }}>{c.title}</h4>
+                    <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 8 }}>{c.desc}</p>
+                    <a href={`mailto:${c.email}`} style={{ color: 'var(--color-primary)', fontWeight: 600, fontSize: 'var(--font-size-sm)' }}>{c.email}</a>
+                  </div>
+                ))}
+                <div style={{ background: 'var(--color-warning-bg)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: 'var(--radius-lg)', padding: 'var(--space-4)', fontSize: 'var(--font-size-xs)', color: 'var(--color-text)' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--color-accent-dark)', marginBottom: 4 }}>Important Donor Advisory</div>
+                  iVolunteer coordinates material goods (clothes, food grains, books, medicines) and volunteer service hours only. We do not solicit or process direct cash transfers or money wires.
+                </div>
+              </div>
+            </div>
+          </LazySection>
         </div>
       </section>
-      <Footer />
+      <LazyFooter />
     </>
   );
 }

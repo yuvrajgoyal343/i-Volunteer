@@ -1,13 +1,17 @@
 // ProfilePage.jsx — Real user profile from SQL backend, zero demo/hardcoded data
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '../context';
 import { loadDonations } from '../store/donationsSlice';
 import api from '../api';
-import { donationTypeLabels, statusLabels, activityTypeLabels, volunteerActivities } from '../appData';
+import { donationTypeLabels, statusLabels, activityTypeLabels } from '../appData';
 import Header from '../components/Header';
-import Footer from '../components/Footer';
+import LazyFooter from '../components/LazyFooter';
+
+const EditProfileModal = lazy(() => import('../components/modals/EditProfileModal'));
+const LogVolunteerHoursModal = lazy(() => import('../components/modals/LogVolunteerHoursModal'));
+const EditVolunteerPrefsModal = lazy(() => import('../components/modals/EditVolunteerPrefsModal'));
 
 function getInitials(name) {
   if (!name) return 'U';
@@ -868,418 +872,51 @@ export default function ProfilePage() {
 
       {/* Edit Profile Modal */}
       {showEditModal && (
-        <div className="modal-overlay" style={{ display: 'flex' }} onClick={(e) => { if (e.target === e.currentTarget) setShowEditModal(false); }}>
-          <div className="modal-card">
-            <div className="modal-header">
-              <h3>Edit Profile Details</h3>
-              <button type="button" className="modal-close" onClick={() => setShowEditModal(false)}>&times;</button>
-            </div>
-            {editError   && (
-              <div style={{ marginBottom: 'var(--space-3)', padding: '8px 12px', borderRadius: 'var(--radius-md)', background: '#fee2e2', color: '#991b1b', fontSize: 'var(--font-size-sm)' }}>
-                {editError}
-              </div>
-            )}
-            {editSuccess && (
-              <div style={{ marginBottom: 'var(--space-3)', padding: '8px 12px', borderRadius: 'var(--radius-md)', background: '#dcfce7', color: '#166534', fontSize: 'var(--font-size-sm)', fontWeight: 600 }}>
-                {editSuccess}
-              </div>
-            )}
-            <form onSubmit={handleEditSubmit}>
-              <div className="form-group">
-                <label htmlFor="edit-modal-name">Full Name *</label>
-                <input
-                  type="text"
-                  id="edit-modal-name"
-                  className="form-input"
-                  required
-                  value={editForm.name}
-                  onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="edit-modal-email">Email Address</label>
-                <input
-                  type="email"
-                  id="edit-modal-email"
-                  className="form-input"
-                  disabled
-                  value={user.email}
-                  style={{ backgroundColor: 'var(--color-bg-secondary)', cursor: 'not-allowed', opacity: 0.85 }}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="edit-modal-phone">Phone Number</label>
-                <input
-                  type="tel"
-                  id="edit-modal-phone"
-                  className="form-input"
-                  placeholder="+91 98765 43210"
-                  value={editForm.phone}
-                  onChange={e => setEditForm(f => ({ ...f, phone: e.target.value }))}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="edit-modal-city">City / Location</label>
-                <input
-                  type="text"
-                  id="edit-modal-city"
-                  className="form-input"
-                  placeholder="e.g. Chandigarh, Mohali, Panchkula, Ludhiana"
-                  value={editForm.city}
-                  onChange={e => setEditForm(f => ({ ...f, city: e.target.value }))}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="edit-modal-bio">Short Bio</label>
-                <textarea
-                  id="edit-modal-bio"
-                  className="form-textarea"
-                  rows="3"
-                  placeholder="Tell the community about yourself..."
-                  value={editForm.bio}
-                  onChange={e => setEditForm(f => ({ ...f, bio: e.target.value }))}
-                />
-              </div>
-
-              <div style={{ background: 'var(--color-bg-secondary)', padding: 'var(--space-3)', borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-4)', border: '1px solid var(--color-border)' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', cursor: 'pointer', fontWeight: 600, margin: 0, fontSize: 'var(--font-size-sm)' }}>
-                  <input
-                    type="checkbox"
-                    checked={editForm.isVolunteer}
-                    onChange={e => {
-                      if (!editForm.isVolunteer && e.target.checked) {
-                        setShowEditModal(false);
-                        navigate('/volunteer');
-                      } else {
-                        setEditForm(f => ({ ...f, isVolunteer: e.target.checked }));
-                      }
-                    }}
-                    style={{ accentColor: 'var(--color-primary)' }}
-                  />
-                  <span>Active Volunteer Network Member</span>
-                </label>
-
-                {editForm.isVolunteer && (
-                  <div style={{ marginTop: 'var(--space-2)', marginLeft: '24px' }}>
-                    <label htmlFor="edit-modal-avail" style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '2px' }}>
-                      Availability:
-                    </label>
-                    <select
-                      id="edit-modal-avail"
-                      className="form-input"
-                      style={{ padding: '4px 8px', fontSize: 'var(--font-size-xs)' }}
-                      value={editForm.availability}
-                      onChange={e => setEditForm(f => ({ ...f, availability: e.target.value }))}
-                    >
-                      <option value="weekends">Weekends Only</option>
-                      <option value="weekdays">Weekdays</option>
-                      <option value="both">Both Weekdays &amp; Weekends</option>
-                      <option value="flexible">Flexible / Any Time</option>
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)', marginTop: 'var(--space-6)' }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowEditModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={editLoading}>
-                  {editLoading ? 'Saving…' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <EditProfileModal
+            userEmail={user.email}
+            editForm={editForm}
+            setEditForm={setEditForm}
+            editError={editError}
+            editSuccess={editSuccess}
+            editLoading={editLoading}
+            onSubmit={handleEditSubmit}
+            onClose={() => setShowEditModal(false)}
+            onNavigateVolunteer={() => navigate('/volunteer')}
+          />
+        </Suspense>
       )}
 
       {/* ─── Log Volunteer Hours Modal ─── */}
       {showLogHoursModal && (
-        <div
-          className="modal-overlay visible"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(11, 17, 32, 0.8)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1500,
-            padding: 'var(--space-4)'
-          }}
-          onClick={() => setShowLogHoursModal(false)}
-        >
-          <div
-            className="modal-card"
-            style={{
-              maxWidth: 540,
-              width: '100%',
-              padding: 'var(--space-8)',
-              borderRadius: 'var(--radius-xl)',
-              background: 'var(--surface-card)',
-              color: 'var(--color-text)',
-              position: 'relative',
-              boxShadow: 'var(--shadow-xl)',
-              border: '1px solid var(--color-border)'
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.25rem' }}>Log Volunteer Hours</h3>
-                <p style={{ margin: '4px 0 0', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-                  Log your service hours to track your contribution and earn achievement badges.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={() => setShowLogHoursModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: 'var(--color-text-secondary)' }}
-              >
-                ×
-              </button>
-            </div>
-
-            {logError && (
-              <div style={{ padding: '8px 12px', background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid #EF4444', borderRadius: 'var(--radius-md)', fontSize: 'var(--font-size-xs)', marginBottom: 'var(--space-4)' }}>
-                {logError}
-              </div>
-            )}
-
-            <form onSubmit={handleLogHoursSubmit}>
-              <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-                <label style={{ display: 'block', fontSize: 'var(--font-size-xs)', fontWeight: 600, marginBottom: 4 }}>
-                  Select Registered or Verified Community Drive *
-                </label>
-                <select
-                  className="form-select"
-                  style={{ marginBottom: 8 }}
-                  value={logForm.driveTitle}
-                  onChange={e => {
-                    const selUpcoming = (volSub?.upcomingDrives || []).find(d => d.title === e.target.value);
-                    const sel = selUpcoming || volunteerActivities.find(a => a.title === e.target.value);
-                    setLogForm(prev => ({
-                      ...prev,
-                      driveTitle: e.target.value,
-                      location: sel ? sel.location : prev.location,
-                      organizer: sel ? (sel.organiser || sel.organizer) : prev.organizer
-                    }));
-                  }}
-                  required
-                >
-                  <option value="">Select a community drive from the verified list...</option>
-                  {volSub?.upcomingDrives?.length > 0 && (
-                    <optgroup label="Your Registered Drives">
-                      {volSub.upcomingDrives.map((d, idx) => (
-                        <option key={`up-${idx}`} value={d.title}>
-                          {d.title} ({d.organizer || d.organiser})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="Verified Community Drives">
-                    {volunteerActivities.map(a => (
-                      <option key={a.id} value={a.title}>
-                        {a.title} ({a.organiser})
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)', marginBottom: 'var(--space-4)' }}>
-                <div className="form-group">
-                  <label style={{ display: 'block', fontSize: 'var(--font-size-xs)', fontWeight: 600, marginBottom: 4 }}>
-                    Hours Contributed *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0.5"
-                    max="24"
-                    className="form-input"
-                    value={logForm.hours}
-                    onChange={e => setLogForm(f => ({ ...f, hours: e.target.value }))}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label style={{ display: 'block', fontSize: 'var(--font-size-xs)', fontWeight: 600, marginBottom: 4 }}>
-                    Location / Venue
-                  </label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Chandigarh Tricity"
-                    value={logForm.location}
-                    onChange={e => setLogForm(f => ({ ...f, location: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 'var(--space-6)' }}>
-                <label style={{ display: 'block', fontSize: 'var(--font-size-xs)', fontWeight: 600, marginBottom: 4 }}>
-                  Host / Organizing Body
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Tammana NGO / Yuvsatta"
-                  value={logForm.organizer}
-                  onChange={e => setLogForm(f => ({ ...f, organizer: e.target.value }))}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowLogHoursModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={logLoading}>
-                  {logLoading ? 'Saving…' : 'Save Volunteer Hours'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <LogVolunteerHoursModal
+            volSub={volSub}
+            logForm={logForm}
+            setLogForm={setLogForm}
+            logError={logError}
+            logLoading={logLoading}
+            onSubmit={handleLogHoursSubmit}
+            onClose={() => setShowLogHoursModal(false)}
+          />
+        </Suspense>
       )}
 
       {/* ─── Edit Volunteer Preferences Modal ─── */}
       {showVolPrefModal && (
-        <div
-          className="modal-overlay visible"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(11, 17, 32, 0.8)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1500,
-            padding: 'var(--space-4)'
-          }}
-          onClick={() => setShowVolPrefModal(false)}
-        >
-          <div
-            className="modal-card"
-            style={{ maxWidth: 540, width: '100%', background: 'var(--surface-card)', borderRadius: 'var(--radius-xl)', padding: 'var(--space-6)' }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-              <h3 style={{ margin: 0 }}>Edit Volunteer Preferences</h3>
-              <button type="button" className="modal-close" onClick={() => setShowVolPrefModal(false)}>×</button>
-            </div>
-
-            {volPrefError && (
-              <div style={{ marginBottom: 'var(--space-3)', padding: '8px 12px', borderRadius: 'var(--radius-md)', background: '#fee2e2', color: '#991b1b', fontSize: 'var(--font-size-sm)' }}>
-                {volPrefError}
-              </div>
-            )}
-
-            <form onSubmit={handleVolPrefSubmit}>
-              {/* Availability */}
-              <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-                <label htmlFor="pref-avail" style={{ fontWeight: 600, display: 'block', marginBottom: 'var(--space-2)' }}>
-                  Your Availability
-                </label>
-                <select
-                  id="pref-avail"
-                  className="form-select"
-                  value={volPrefForm.availability}
-                  onChange={e => setVolPrefForm(f => ({ ...f, availability: e.target.value }))}
-                >
-                  <option value="weekends">Weekends Only</option>
-                  <option value="weekdays">Weekdays</option>
-                  <option value="both">Both Weekdays &amp; Weekends</option>
-                  <option value="flexible">Flexible / Any Time</option>
-                </select>
-              </div>
-
-              {/* Interests */}
-              <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
-                <label style={{ fontWeight: 600, display: 'block', marginBottom: 'var(--space-2)' }}>
-                  Causes &amp; Activities You Wish to Support
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 'var(--space-2)' }}>
-                  {[
-                    { val: 'foodDrive', label: 'Food Drives' },
-                    { val: 'clothingDrive', label: 'Winter Clothes' },
-                    { val: 'teaching', label: 'Teaching Children' },
-                    { val: 'elderCare', label: 'Elder Care' },
-                    { val: 'cleanup', label: 'Eco & Animal Care' }
-                  ].map(({ val, label }) => {
-                    const selected = volPrefForm.interests.includes(val);
-                    return (
-                      <button
-                        type="button"
-                        key={val}
-                        onClick={() => {
-                          setVolPrefForm(f => {
-                            const current = f.interests;
-                            const updated = current.includes(val)
-                              ? current.filter(x => x !== val)
-                              : [...current, val];
-                            return { ...f, interests: updated };
-                          });
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          padding: '8px 12px',
-                          borderRadius: 'var(--radius-md)',
-                          border: `1.5px solid ${selected ? 'var(--color-primary)' : 'var(--color-border)'}`,
-                          background: selected ? 'var(--color-primary-bg)' : 'var(--surface-card)',
-                          color: selected ? 'var(--color-primary-dark)' : 'var(--color-text)',
-                          fontWeight: selected ? 600 : 500,
-                          fontSize: 'var(--font-size-xs)',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Skills */}
-              <div className="form-group" style={{ marginBottom: 'var(--space-6)' }}>
-                <label htmlFor="pref-skills" style={{ fontWeight: 600, display: 'block', marginBottom: 'var(--space-2)' }}>
-                  Skills Offered (comma-separated)
-                </label>
-                <input
-                  type="text"
-                  id="pref-skills"
-                  className="form-input"
-                  placeholder="e.g. First Aid, Community Outreach, Teaching"
-                  value={volPrefForm.skills}
-                  onChange={e => setVolPrefForm(f => ({ ...f, skills: e.target.value }))}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)' }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowVolPrefModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={volPrefLoading}>
-                  {volPrefLoading ? 'Saving…' : 'Save Preferences'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <EditVolunteerPrefsModal
+            volPrefForm={volPrefForm}
+            setVolPrefForm={setVolPrefForm}
+            volPrefError={volPrefError}
+            volPrefLoading={volPrefLoading}
+            onSubmit={handleVolPrefSubmit}
+            onClose={() => setShowVolPrefModal(false)}
+          />
+        </Suspense>
       )}
 
-
-      <Footer />
+      <LazyFooter />
     </>
   );
 }

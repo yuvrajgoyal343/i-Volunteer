@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import Header from '../components/Header';
-import Footer from '../components/Footer';
+import LazyFooter from '../components/LazyFooter';
 import { ngos } from '../appData';
 import { useAuth } from '../context/useAuth';
 import { createDonation } from '../store/donationsSlice';
@@ -402,7 +402,7 @@ export default function DonatePage() {
         </div>
       </section>
 
-      <Footer />
+      <LazyFooter />
     </>
   );
 }
