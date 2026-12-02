@@ -56,6 +56,7 @@
 }
 
 .main-nav a {
+  position: relative;
   padding: var(--space-2) var(--space-4);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -71,8 +72,52 @@
 
 .main-nav a.active {
   color: var(--color-primary-dark);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
+}
+
+.main-nav a.nav-link-item:hover {
+  background: transparent;
+}
+
+.main-nav a.nav-link-item:not(.active):hover {
   background: var(--color-primary-bg);
+}
+
+.nav-link-label {
+  position: relative;
+  z-index: 1;
+}
+
+.nav-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-bg);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.nav-active-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+/* Header route transition hairline progress bar */
+.route-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-lighter));
+  pointer-events: none;
+  z-index: 120;
 }
 
 /* Header CTA buttons */
@@ -144,9 +189,14 @@
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.header-profile-btn:hover {
+.header-profile-btn:hover,
+.header-profile-btn.active {
   border-color: var(--color-primary);
   background: var(--color-white);
+}
+
+.header-profile-btn.active {
+  box-shadow: 0 0 0 2px var(--color-primary-bg);
 }
 
 .header-avatar {
@@ -485,50 +535,106 @@
 
 /* ─── Impact / Trust Section ─── */
 .impact-section {
-  background: #0F172A;
-  color: var(--color-white);
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(16, 185, 129, 0.14) 0%, transparent 65%), #0B1220;
+  color: #F8FAFC;
   position: relative;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .impact-section .section-header h2 {
-  color: var(--color-white);
+  color: #FFFFFF;
+}
+
+.impact-heading-accent {
+  color: #34D399;
 }
 
 .impact-section .section-header p {
-  color: rgba(255, 255, 255, 0.8);
+  color: #94A3B8;
+  max-width: 560px;
+  margin: var(--space-3) auto 0;
 }
 
 .impact-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-6);
+  gap: var(--space-5);
   text-align: center;
 }
 
 .stat-item {
-  padding: var(--space-8) var(--space-6);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-7) var(--space-5);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  transition: transform 0.22s ease, border-color 0.22s ease, background-color 0.22s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.42);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+}
+
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+}
+
+.stat-icon svg {
+  width: 21px;
+  height: 21px;
+  stroke: #34D399;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .stat-item .stat-number {
   font-family: var(--font-heading);
-  font-size: clamp(2rem, 3.5vw, 2.75rem);
+  font-size: clamp(1.85rem, 3vw, 2.35rem);
   font-weight: var(--font-weight-extrabold);
-  color: var(--color-accent);
+  color: #FFFFFF;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: var(--space-2);
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.stat-item .stat-number.stat-number--text {
+  font-size: clamp(1.3rem, 1.85vw, 1.55rem);
+  letter-spacing: -0.015em;
+  color: #34D399;
 }
 
 .stat-item .stat-label {
   font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
-  letter-spacing: 0.01em;
+  font-weight: var(--font-weight-semibold);
+  color: #E2E8F0;
+  margin-bottom: 4px;
+}
+
+.stat-item .stat-sub {
+  font-size: var(--font-size-xs);
+  color: #94A3B8;
+  line-height: 1.4;
 }
 
 

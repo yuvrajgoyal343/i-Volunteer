@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
-import Header from '../components/Header';
 import LazyFooter from '../components/LazyFooter';
 import { ngos } from '../appData';
 import { useAuth } from '../context/useAuth';
@@ -173,8 +172,6 @@ export default function DonatePage() {
 
   return (
     <>
-      <Header />
-
       {/* Hero Header */}
       <section className="page-header">
         <div className="container">

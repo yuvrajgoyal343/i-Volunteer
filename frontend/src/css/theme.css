@@ -158,9 +158,18 @@ body.dark-theme {
   color: #F8FAFC !important;
 }
 
-[data-theme="dark"] .header-profile-btn:hover {
+[data-theme="dark"] .header-profile-btn:hover,
+[data-theme="dark"] .header-profile-btn.active {
   background: #243247 !important;
   border-color: #10B981 !important;
+}
+
+[data-theme="dark"] .nav-active-bar {
+  background: #34D399;
+}
+
+[data-theme="dark"] .route-progress-bar {
+  background: linear-gradient(90deg, #10B981, #34D399);
 }
 
 [data-theme="dark"] .header-username {
@@ -311,9 +320,33 @@ body.dark-theme {
   color: #94A3B8 !important;
 }
 
+[data-theme="dark"] .impact-section {
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(16, 185, 129, 0.14) 0%, transparent 65%), #09101D !important;
+  border-color: #1E293B !important;
+}
+
+[data-theme="dark"] .impact-section .section-header p {
+  color: #94A3B8 !important;
+}
+
+[data-theme="dark"] .stat-item .stat-number {
+  color: #FFFFFF !important;
+}
+
+[data-theme="dark"] .stat-item .stat-number.stat-number--text {
+  color: #34D399 !important;
+}
+
+[data-theme="dark"] .stat-item .stat-label {
+  color: #E2E8F0 !important;
+}
+
 [data-theme="dark"] .main-nav a:hover,
 [data-theme="dark"] .main-nav a.active {
   color: #34D399 !important;
+}
+
+[data-theme="dark"] .main-nav a.nav-link-item:not(.active):hover {
   background-color: rgba(16, 185, 129, 0.15) !important;
 }
 

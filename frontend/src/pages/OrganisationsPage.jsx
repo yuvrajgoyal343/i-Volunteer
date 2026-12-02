@@ -1,7 +1,6 @@
 // OrganisationsPage.jsx — Verified organisations directory with interactive modal & filters
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import Header from '../components/Header';
 import LazyFooter from '../components/LazyFooter';
 import { useLazyList } from '../components/useLazyList';
 import { ngos, categoryLabels } from '../appData';
@@ -88,8 +87,6 @@ export default function OrganisationsPage() {
 
   return (
     <>
-      <Header />
-
       <section className="page-header">
         <div className="container">
           <h1>Verified <span className="gradient-text">Organisations</span></h1>

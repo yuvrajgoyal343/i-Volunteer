@@ -1,7 +1,6 @@
 // NotFoundPage.jsx — Premium 404 page with floating illustration & quick navigation
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Header from '../components/Header';
 import LazyFooter from '../components/LazyFooter';
 
 export default function NotFoundPage() {
@@ -16,8 +15,6 @@ export default function NotFoundPage() {
 
   return (
     <>
-      <Header />
-
       <section className="error-hero" style={{
         padding: 'var(--space-20) 0',
         textAlign: 'center',

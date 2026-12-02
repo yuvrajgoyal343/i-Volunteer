@@ -6,7 +6,6 @@ import { useAuth } from '../context';
 import { loadDonations } from '../store/donationsSlice';
 import api from '../api';
 import { donationTypeLabels, statusLabels, activityTypeLabels } from '../appData';
-import Header from '../components/Header';
 import LazyFooter from '../components/LazyFooter';
 
 const EditProfileModal = lazy(() => import('../components/modals/EditProfileModal'));
@@ -260,8 +259,6 @@ export default function ProfilePage() {
 
   return (
     <>
-      <Header />
-
       {/* Profile Hero */}
       <section className="page-header profile-header-bg">
         <div className="container">

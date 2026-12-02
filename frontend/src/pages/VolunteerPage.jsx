@@ -1,7 +1,6 @@
 // VolunteerPage.jsx — Premium Volunteer Hub for Chandigarh Tricity & Punjab
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Header from '../components/Header';
 import LazyFooter from '../components/LazyFooter';
 import { useLazyList } from '../components/useLazyList';
 import { volunteerActivities } from '../appData';
@@ -279,8 +278,6 @@ export default function VolunteerPage() {
 
   return (
     <>
-      <Header />
-
       {/* Hero Section */}
       <section className="page-header" style={{ position: 'relative', overflow: 'hidden' }}>
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
@@ -320,14 +317,14 @@ export default function VolunteerPage() {
               </p>
             </div>
 
-            <div className="card" style={{ padding: 'var(--space-6)', textAlign: 'center', borderTop: '4px solid var(--color-accent)' }}>
+            <div className="card" style={{ padding: 'var(--space-6)', textAlign: 'center', borderTop: '4px solid var(--color-primary)' }}>
               <h3 style={{ fontSize: 'var(--font-size-md)', marginBottom: 'var(--space-2)' }}>Flexible Time Commitments</h3>
               <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
                 Weekday or weekend — choose a schedule that works for you.
               </p>
             </div>
 
-            <div className="card" style={{ padding: 'var(--space-6)', textAlign: 'center', borderTop: '4px solid var(--color-secondary-indigo)' }}>
+            <div className="card" style={{ padding: 'var(--space-6)', textAlign: 'center', borderTop: '4px solid var(--color-primary)' }}>
               <h3 style={{ fontSize: 'var(--font-size-md)', marginBottom: 'var(--space-2)' }}>Recognition &amp; Badges</h3>
               <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)' }}>
                 Earn milestone badges and build your social impact record.

@@ -1,15 +1,11 @@
 // HomePage.jsx — Landing page with clean, formal styling
 import { Link } from 'react-router-dom';
-import Header from '../components/Header';
 import LazyFooter from '../components/LazyFooter';
 import LazyImage from '../components/LazyImage';
-import LazySection from '../components/LazySection';
 
 export default function HomePage() {
   return (
     <>
-      <Header />
-
       {/* Hero */}
       <section className="hero">
         <div className="container">
@@ -97,79 +93,119 @@ export default function HomePage() {
       </section>
 
       {/* Impact Stats */}
-      <LazySection minHeight={220}>
-        <section className="section impact-section">
-          <div className="container">
-            <div className="section-header">
-              <h2>The Impact So Far</h2>
-
-            </div>
-            <div className="impact-stats">
-              {[
-                { val: '2,800+', label: 'Donations Delivered' },
-                { val: '12',     label: 'Verified Organisations' },
-                { val: '1,400+', label: 'Active Volunteers' },
-                { val: 'Tricity & Punjab', label: 'Region Covered' },
-              ].map(({ val, label }) => (
-                <div className="stat-item" key={label}>
-                  <div className="stat-number">{val}</div>
-                  <div className="stat-label">{label}</div>
-                </div>
-              ))}
-            </div>
+      <section className="section impact-section">
+        <div className="container">
+          <div className="section-header">
+            <h2>The Impact <span className="impact-heading-accent">So Far</span></h2>
+            <p>Verified community contributions reaching families and shelters across Chandigarh Tricity &amp; Punjab.</p>
           </div>
-        </section>
-      </LazySection>
+          <div className="impact-stats">
+            {[
+              {
+                val: '2,800+',
+                label: 'Donations Delivered',
+                sub: 'Food, clothes, books & aid',
+                icon: (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                    <line x1="12" y1="22.08" x2="12" y2="12" />
+                  </svg>
+                )
+              },
+              {
+                val: '12',
+                label: 'Verified Organisations',
+                sub: 'Audited NGOs & shelter homes',
+                icon: (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <polyline points="9 12 11 14 15 10" />
+                  </svg>
+                )
+              },
+              {
+                val: '1,400+',
+                label: 'Active Volunteers',
+                sub: 'Serving weekly local drives',
+                icon: (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                )
+              },
+              {
+                val: 'Tricity & Punjab',
+                isText: true,
+                label: 'Region Covered',
+                sub: 'Chandigarh, Mohali & Panchkula',
+                icon: (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                )
+              }
+            ].map(({ val, isText, label, sub, icon }) => (
+              <div className="stat-item" key={label}>
+                <div className="stat-icon">{icon}</div>
+                <div className={`stat-number${isText ? ' stat-number--text' : ''}`}>{val}</div>
+                <div className="stat-label">{label}</div>
+                <div className="stat-sub">{sub}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Photo Collage */}
-      <LazySection minHeight={420}>
-        <section className="homepage-collage-section">
-          <div className="container">
-            <div className="section-header">
-              <h2>See Real <span className="gradient-text">Impact</span> in Action</h2>
+      <section className="homepage-collage-section">
+        <div className="container">
+          <div className="section-header">
+            <h2>See Real <span className="gradient-text">Impact</span> in Action</h2>
 
-            </div>
-            <div className="homepage-collage-grid">
-              {[
-                { src: '/images/hero_food.jpg',      alt: 'Community Food Bank Drive',   title: 'Community Food Drives',       sub: 'Distributing fresh meals & groceries' },
-                { src: '/images/hero_clothes.jpg',   alt: 'Winter Clothes Collection',   title: 'Warmth Collection',           sub: 'Winter coats & clothing drives' },
-                { src: '/images/hero_books.jpg',     alt: 'Books and Education Donation',title: 'Educational Kits',            sub: 'Books & stationery for orphanages' },
-                { src: '/images/hero_volunteer.jpg', alt: 'Elder Care Volunteering',     title: 'Elder Care Companionship',    sub: 'Volunteers serving senior homes' },
-              ].map(({ src, alt, title, sub }) => (
-                <div className="collage-card" key={title}>
-                  <LazyImage src={src} alt={alt} />
-                  <div className="collage-overlay">
-                    <div className="collage-title">{title}</div>
-                    <div className="collage-sub">{sub}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
-        </section>
-      </LazySection>
+          <div className="homepage-collage-grid">
+            {[
+              { src: '/images/hero_food.jpg',      alt: 'Community Food Bank Drive',   title: 'Community Food Drives',       sub: 'Distributing fresh meals & groceries' },
+              { src: '/images/hero_clothes.jpg',   alt: 'Winter Clothes Collection',   title: 'Warmth Collection',           sub: 'Winter coats & clothing drives' },
+              { src: '/images/hero_books.jpg',     alt: 'Books and Education Donation',title: 'Educational Kits',            sub: 'Books & stationery for orphanages' },
+              { src: '/images/hero_volunteer.jpg', alt: 'Elder Care Volunteering',     title: 'Elder Care Companionship',    sub: 'Volunteers serving senior homes' },
+            ].map(({ src, alt, title, sub }) => (
+              <div className="collage-card" key={title}>
+                <LazyImage src={src} alt={alt} />
+                <div className="collage-overlay">
+                  <div className="collage-title">{title}</div>
+                  <div className="collage-sub">{sub}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* CTA */}
-      <LazySection minHeight={220}>
-        <section className="section cta-section text-center">
-          <div className="container">
-            <div className="section-header">
-              <h2>Ready to Make a <span className="gradient-text">Difference</span>?</h2>
+      <section className="section cta-section text-center">
+        <div className="container">
+          <div className="section-header">
+            <h2>Ready to Make a <span className="gradient-text">Difference</span>?</h2>
 
-            </div>
-            <div className="hero-actions">
-              <Link to="/donate" className="btn btn-primary btn-lg">
-                <svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-                Start Donating
-              </Link>
-              <Link to="/volunteer" className="btn btn-secondary btn-lg">
-                <svg viewBox="0 0 24 24" width="20" height="20"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                Join as Volunteer
-              </Link>
-            </div>
           </div>
-        </section>
-      </LazySection>
+          <div className="hero-actions">
+            <Link to="/donate" className="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              Start Donating
+            </Link>
+            <Link to="/volunteer" className="btn btn-secondary btn-lg">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              Join as Volunteer
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <LazyFooter />
     </>
