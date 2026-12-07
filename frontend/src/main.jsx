@@ -4,12 +4,11 @@ import { Provider } from 'react-redux'
 import App from './App.jsx'
 import store from './store'
 
-// Import all CSS (preserving original styles)
+// Import core CSS (page-specific CSS such as login.css is lazy-loaded per route)
 import './css/base.css'
 import './css/layout.css'
 import './css/components.css'
 import './css/responsive.css'
-import './css/login.css'
 import './css/theme.css'
 
 createRoot(document.getElementById('root')).render(

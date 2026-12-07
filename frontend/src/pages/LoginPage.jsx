@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import api from '../api';
+import '../css/login.css';
 
 export default function LoginPage() {
   const { login } = useAuth();

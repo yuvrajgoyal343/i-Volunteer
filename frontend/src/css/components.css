@@ -1088,6 +1088,8 @@
   padding: var(--space-16) 0;
   background: var(--color-bg);
   position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 496px;
 }
 
 .homepage-collage-grid {
