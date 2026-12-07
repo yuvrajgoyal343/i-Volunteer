@@ -1,25 +1,23 @@
 // LoginPage.jsx — User login with real backend auth
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import api from '../api';
 import '../css/login.css';
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const navigate = useNavigate();
 
   const [form, setForm]       = useState({ email: '', password: '' });
   const [errors, setErrors]   = useState({});
   const [apiError, setApiError] = useState('');
-  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
 
   const validate = () => {
     const e = {};
-    if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+    if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       e.email = 'Please enter a valid email address.';
     if (!form.password || form.password.length < 6)
       e.password = 'Password must be at least 6 characters.';
@@ -37,8 +35,6 @@ export default function LoginPage() {
     try {
       const res = await api.post('/auth/login', { email: form.email, password: form.password });
       login(res.data.token, res.data.user, keepSignedIn);
-      setSuccess('Signed in successfully! Entering website…');
-      setTimeout(() => navigate('/profile'), 700);
     } catch (err) {
       setApiError(err.response?.data?.error || 'Login failed. Please try again.');
     } finally {
@@ -126,7 +122,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {success && <div className="form-success visible" role="alert">{success}</div>}
           {apiError && <div className="form-error" style={{ display: 'block', marginBottom: '1rem', padding: '0.75rem 1rem', backgroundColor: 'var(--color-error-bg, #fef2f2)', borderRadius: 'var(--radius-md)', color: 'var(--color-error, #dc2626)', border: '1px solid var(--color-error-border, #fecaca)' }}>{apiError}</div>}
 
           <form id="login-form" noValidate onSubmit={handleSubmit}>

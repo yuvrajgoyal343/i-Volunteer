@@ -3,6 +3,8 @@
 
 'use strict';
 
+import { volunteerActivities } from '../data/appData';
+
 /* ─── Seed Data (Real Chandigarh Tricity & Punjab) ─── */
 // NOTE: Passwords below are stored in plaintext for client-side demo purposes only.
 // This is a zero-database mock architecture and is not intended for real-world authentication.
@@ -35,7 +37,7 @@ const INITIAL_USERS = [
         {
           id: 2,
           title: 'Weekend Langar & Rations Drive at PGI',
-          date: '2026-10-24',
+          date: '2027-01-24',
           status: 'Confirmed',
           role: 'Distribution Coordinator',
           location: 'Outside PGIMER Emergency & GMCH 32, Chandigarh',
@@ -168,19 +170,11 @@ function seedUsersOnce() {
       });
     }
 
-    // Clean up demo drives from non-demo accounts
+    // Fix demo user upcoming drive status/date if missing
     users.forEach(u => {
-      if (u.id !== 1 && u.isVolunteer && u.volunteerSubProfile?.attendedDrives) {
-        const hadCopied = u.volunteerSubProfile.attendedDrives.some(
-          d => d.driveId === 1 || d.driveId === 3
-        );
-        if (hadCopied) {
-          u.volunteerSubProfile.attendedDrives = [];
-        }
-      }
       if (u.id === 1 && u.volunteerSubProfile?.upcomingDrives?.[0] && !u.volunteerSubProfile.upcomingDrives[0].status) {
         u.volunteerSubProfile.upcomingDrives[0].status = 'Confirmed';
-        u.volunteerSubProfile.upcomingDrives[0].date = '2026-10-24';
+        u.volunteerSubProfile.upcomingDrives[0].date = '2027-01-24';
       }
     });
 
@@ -344,8 +338,53 @@ function generateVolunteerId() {
   return 'VOL-2026-' + Math.floor(1000 + Math.random() * 9000);
 }
 
-function todayStr() {
-  return new Date().toISOString().split('T')[0];
+export function todayStr() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function isRecurringDate(dateValue) {
+  return typeof dateValue === 'string' && dateValue.trim().toLowerCase().startsWith('every');
+}
+
+function isFutureLocalDate(dateValue) {
+  if (typeof dateValue !== 'string') return false;
+  const trimmed = dateValue.trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) && trimmed > todayStr();
+}
+
+function awardVolunteerBadges(sub) {
+  const badgesBefore = sub.badges || [];
+  const nextBadges = [...badgesBefore];
+  const hasBadge = (name) => nextBadges.some(b => b.name === name);
+
+  if (sub.drivesAttended >= 1 && !hasBadge('First Drive')) {
+    nextBadges.push({ name: 'First Drive', icon: '', desc: 'Attended your first community volunteer drive!' });
+  }
+  if (sub.hoursContributed >= 5 && !hasBadge('Community Helper')) {
+    nextBadges.push({ name: 'Community Helper', icon: '', desc: 'Logged 5+ volunteer hours on iVolunteer.' });
+  }
+  if (sub.drivesAttended >= 5 && !hasBadge('Drive Regular')) {
+    nextBadges.push({ name: 'Drive Regular', icon: '', desc: 'Attended 5 drives — a reliable iVolunteer!' });
+  }
+  if (sub.drivesAttended >= 10 && !hasBadge('Drive Pro')) {
+    nextBadges.push({ name: 'Drive Pro', icon: '', desc: '10+ drives attended — true dedication!' });
+  }
+  if (sub.hoursContributed >= 25 && !hasBadge('Community Star')) {
+    nextBadges.push({ name: 'Community Star', icon: '', desc: 'Completed over 25 volunteer hours — outstanding commitment!' });
+  }
+  if (sub.hoursContributed >= 50 && !hasBadge('Tricity Champion')) {
+    nextBadges.push({ name: 'Tricity Champion', icon: '', desc: 'An exceptional 50+ hours contributed across the Tricity!' });
+  }
+
+  sub.badges = nextBadges;
+  return {
+    badges: nextBadges,
+    newBadgesEarned: nextBadges.length - badgesBefore.length
+  };
 }
 
 function joinedMonthStr() {
@@ -411,11 +450,12 @@ const api = {
     // Register
     if (cleanUrl === '/auth/register') {
       const { name, email, password, phone = '', city = '', isVolunteer = false } = body;
+      const trimmedEmail = typeof email === 'string' ? email.trim() : '';
 
-      if (!name || !email || !password) {
+      if (!name || !trimmedEmail || !password) {
         throw createError('Name, email, and password are required.', 400);
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
         throw createError('Invalid email address.', 400);
       }
       if (password.length < 6) {
@@ -423,7 +463,7 @@ const api = {
       }
 
       const users = getStoredUsers();
-      const lowerEmail = email.toLowerCase().trim();
+      const lowerEmail = trimmedEmail.toLowerCase();
       if (users.some((u) => u.email.toLowerCase() === lowerEmail)) {
         throw createError('An account with this email already exists.', 409);
       }
@@ -604,10 +644,11 @@ const api = {
       users[userIndex].volunteerSubProfile = null;
       saveStoredUsers(users);
 
+      const { password: _, ...safeUser } = users[userIndex];
       return {
         data: {
           message: 'Volunteer subprofile deactivated.',
-          user: users[userIndex]
+          user: safeUser
         }
       };
     }
@@ -653,22 +694,27 @@ const api = {
         user.volunteerSubProfile.upcomingDrives = [];
       }
 
+      const isRecurringDrive = isRecurringDate(drive.date);
+
       // Check for duplicate RSVP by drive id or title in upcoming drives
       const alreadyRegistered = user.volunteerSubProfile.upcomingDrives.some(
-        (d) => (drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)
+        (d) => ((drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) &&
+          (!isRecurringDrive || d.status !== 'Attended')
       );
 
       if (alreadyRegistered) {
         throw createError('You have already confirmed attendance for this drive.', 409);
       }
 
-      // Also check if already attended
-      const alreadyAttended = (user.volunteerSubProfile.attendedDrives || []).some(
-        (d) => (drive.id && d.driveId === drive.id) || (drive.title && d.driveTitle === drive.title)
-      );
+      // Also check if already attended (non-recurring drives only)
+      if (!isRecurringDrive) {
+        const alreadyAttended = (user.volunteerSubProfile.attendedDrives || []).some(
+          (d) => (drive.id && d.driveId === drive.id) || (drive.title && d.driveTitle === drive.title)
+        );
 
-      if (alreadyAttended) {
-        throw createError('You have already attended this drive.', 409);
+        if (alreadyAttended) {
+          throw createError('You have already attended this drive.', 409);
+        }
       }
 
       const driveEntry = {
@@ -678,10 +724,22 @@ const api = {
         location: drive.location || 'Chandigarh Tricity',
         organizer: drive.organiser || drive.organizer || 'iVolunteer Social Welfare Network',
         status: 'Confirmed',
-        role: drive.role || 'Volunteer'
+        role: drive.role || 'Volunteer',
+        isRecurring: isRecurringDrive
       };
 
-      user.volunteerSubProfile.upcomingDrives.push(driveEntry);
+      if (isRecurringDrive) {
+        const prevAttendedIdx = user.volunteerSubProfile.upcomingDrives.findIndex(
+          (d) => ((drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) && d.status === 'Attended'
+        );
+        if (prevAttendedIdx !== -1) {
+          user.volunteerSubProfile.upcomingDrives[prevAttendedIdx] = driveEntry;
+        } else {
+          user.volunteerSubProfile.upcomingDrives.push(driveEntry);
+        }
+      } else {
+        user.volunteerSubProfile.upcomingDrives.push(driveEntry);
+      }
       users[userIndex] = user;
       saveStoredUsers(users);
 
@@ -700,14 +758,16 @@ const api = {
       if (!userId) throw createError('No token provided.', 401);
 
       const { driveId, driveTitle, hours } = body;
-      if (!hours || isNaN(Number(hours)) || Number(hours) <= 0) {
+      const hrs = Number(hours);
+      if (!hours || isNaN(hrs) || hrs <= 0) {
         throw createError('Please enter a valid number of hours (greater than 0).', 400);
+      }
+      if (hrs > 12) {
+        throw createError('Hours per drive cannot exceed 12.', 400);
       }
       if (!driveId && !driveTitle) {
         throw createError('Drive identifier (id or title) is required.', 400);
       }
-
-      const hrs = Math.min(Number(hours), 12); // reasonable cap per drive log
 
       const users = getStoredUsers();
       const userIndex = users.findIndex(u => u.id === userId);
@@ -722,19 +782,38 @@ const api = {
       if (!Array.isArray(sub.attendedDrives)) sub.attendedDrives = [];
       if (!Array.isArray(sub.upcomingDrives)) sub.upcomingDrives = [];
 
-      // Check duplicate log
-      const alreadyAttended = sub.attendedDrives.find(
-        d => (driveId && d.driveId === driveId) || (driveTitle && d.driveTitle === driveTitle)
+      const activeUpcomingIdx = sub.upcomingDrives.findIndex(
+        d => ((driveId && d.id === driveId) || (driveTitle && d.title === driveTitle)) && d.status !== 'Attended'
       );
-      if (alreadyAttended) {
-        throw createError('Hours have already been logged for this drive.', 409);
+      const upcomingIdx = activeUpcomingIdx !== -1
+        ? activeUpcomingIdx
+        : sub.upcomingDrives.findIndex(d => (driveId && d.id === driveId) || (driveTitle && d.title === driveTitle));
+      const driveMatch = upcomingIdx !== -1 ? sub.upcomingDrives[upcomingIdx] : null;
+
+      if (isFutureLocalDate(driveMatch?.date)) {
+        throw createError("This drive hasn't taken place yet.", 400);
       }
 
-      const driveMatch = sub.upcomingDrives.find(
-        d => (driveId && d.id === driveId) || (driveTitle && d.title === driveTitle)
+      const catalogDrive = volunteerActivities.find(
+        a => (driveId && a.id === driveId) || (driveTitle && a.title === driveTitle)
       );
+      const isRecurringDrive =
+        isRecurringDate(body.date) ||
+        isRecurringDate(driveMatch?.date) ||
+        Boolean(driveMatch?.isRecurring) ||
+        isRecurringDate(catalogDrive?.date);
 
-      const resolvedDate = (driveMatch?.date && !driveMatch.date.toLowerCase().startsWith('every'))
+      // Check duplicate log for non-recurring drives
+      if (!isRecurringDrive) {
+        const alreadyAttended = sub.attendedDrives.find(
+          d => (driveId && d.driveId === driveId) || (driveTitle && d.driveTitle === driveTitle)
+        );
+        if (alreadyAttended) {
+          throw createError('Hours have already been logged for this drive.', 409);
+        }
+      }
+
+      const resolvedDate = (driveMatch?.date && !isRecurringDate(driveMatch.date))
         ? driveMatch.date
         : todayStr();
       const resolvedLocation = body.location || driveMatch?.location || 'Chandigarh Tricity';
@@ -745,28 +824,9 @@ const api = {
       sub.hoursContributed = Math.round(((sub.hoursContributed || 0) + hrs) * 10) / 10;
 
       // Badge logic
-      const badgesBefore = sub.badges || [];
-      const newBadges = [...badgesBefore];
-      const hasBadge = (name) => newBadges.some(b => b.name === name);
-
-      if (sub.drivesAttended >= 1 && !hasBadge('First Drive')) {
-        newBadges.push({ name: 'First Drive', icon: '', desc: 'Attended your first community volunteer drive!' });
-      }
-      if (sub.hoursContributed >= 5 && !hasBadge('Community Helper')) {
-        newBadges.push({ name: 'Community Helper', icon: '', desc: 'Logged 5+ volunteer hours on iVolunteer.' });
-      }
-      if (sub.hoursContributed >= 25 && !hasBadge('Community Star')) {
-        newBadges.push({ name: 'Community Star', icon: '', desc: 'Completed over 25 volunteer hours — outstanding commitment!' });
-      }
-      if (sub.hoursContributed >= 50 && !hasBadge('Tricity Champion')) {
-        newBadges.push({ name: 'Tricity Champion', icon: '', desc: 'An exceptional 50+ hours contributed across the Tricity!' });
-      }
-      sub.badges = newBadges;
+      const { badges: newBadges, newBadgesEarned } = awardVolunteerBadges(sub);
 
       // Update upcoming drive if present
-      const upcomingIdx = sub.upcomingDrives.findIndex(
-        d => (driveId && d.id === driveId) || (driveTitle && d.title === driveTitle)
-      );
       if (upcomingIdx !== -1) {
         sub.upcomingDrives[upcomingIdx] = {
           ...sub.upcomingDrives[upcomingIdx],
@@ -781,7 +841,8 @@ const api = {
         hoursLogged: hrs,
         date: resolvedDate,
         location: resolvedLocation,
-        organizer: resolvedOrganizer
+        organizer: resolvedOrganizer,
+        isRecurring: isRecurringDrive
       };
       sub.attendedDrives.unshift(savedEntry);
 
@@ -794,7 +855,7 @@ const api = {
           message: `${hrs} hours logged successfully for "${savedEntry.driveTitle}".`,
           totalHours: sub.hoursContributed,
           drivesAttended: sub.drivesAttended,
-          newBadgesEarned: newBadges.length - badgesBefore.length,
+          newBadgesEarned,
           badges: newBadges
         }
       };
@@ -807,6 +868,10 @@ const api = {
       if (!userId) throw createError('No token provided.', 401);
 
       const { driveId, driveTitle, hoursEstimate = 3.5, location = '', organizer = '' } = body;
+      const parsedEstimate = Number(hoursEstimate);
+      if (hoursEstimate !== undefined && hoursEstimate !== null && !isNaN(parsedEstimate) && parsedEstimate > 12) {
+        throw createError('Hours per drive cannot exceed 12.', 400);
+      }
 
       const users = getStoredUsers();
       const userIndex = users.findIndex(u => u.id === userId);
@@ -821,22 +886,40 @@ const api = {
       if (!Array.isArray(sub.attendedDrives)) sub.attendedDrives = [];
       if (!Array.isArray(sub.upcomingDrives)) sub.upcomingDrives = [];
 
-      // Check if ALREADY attended! (Duplicate check)
-      const existingAttended = sub.attendedDrives.find(
-        d => (driveId && d.driveId === driveId) || (driveTitle && d.driveTitle === driveTitle)
+      // Check upcoming drive match (prefer active non-attended entry)
+      const activeUpcomingIdx = sub.upcomingDrives.findIndex(
+        d => ((driveId && d.id === driveId) || (driveTitle && d.title === driveTitle)) && d.status !== 'Attended'
       );
-      if (existingAttended) {
-        throw createError('You have already attended and logged attendance for this drive.', 409);
-      }
-
-      // Check upcoming drive match
-      const upcomingIdx = sub.upcomingDrives.findIndex(
-        d => (driveId && d.id === driveId) || (driveTitle && d.title === driveTitle)
-      );
+      const upcomingIdx = activeUpcomingIdx !== -1
+        ? activeUpcomingIdx
+        : sub.upcomingDrives.findIndex(d => (driveId && d.id === driveId) || (driveTitle && d.title === driveTitle));
       const driveMatch = upcomingIdx !== -1 ? sub.upcomingDrives[upcomingIdx] : null;
 
-      const hrs = Math.min(Number(hoursEstimate) || 3.5, 12);
-      const resolvedDate = (driveMatch?.date && !driveMatch.date.toLowerCase().startsWith('every'))
+      if (isFutureLocalDate(driveMatch?.date)) {
+        throw createError("This drive hasn't taken place yet.", 400);
+      }
+
+      const catalogDrive = volunteerActivities.find(
+        a => (driveId && a.id === driveId) || (driveTitle && a.title === driveTitle)
+      );
+      const isRecurringDrive =
+        isRecurringDate(body.date) ||
+        isRecurringDate(driveMatch?.date) ||
+        Boolean(driveMatch?.isRecurring) ||
+        isRecurringDate(catalogDrive?.date);
+
+      // Check if ALREADY attended for non-recurring drives
+      if (!isRecurringDrive) {
+        const existingAttended = sub.attendedDrives.find(
+          d => (driveId && d.driveId === driveId) || (driveTitle && d.driveTitle === driveTitle)
+        );
+        if (existingAttended) {
+          throw createError('You have already attended and logged attendance for this drive.', 409);
+        }
+      }
+
+      const hrs = (!isNaN(parsedEstimate) && parsedEstimate > 0) ? parsedEstimate : 3.5;
+      const resolvedDate = (driveMatch?.date && !isRecurringDate(driveMatch.date))
         ? driveMatch.date
         : todayStr();
       const resolvedLocation = location || driveMatch?.location || 'Chandigarh Tricity';
@@ -847,24 +930,7 @@ const api = {
       sub.hoursContributed = Math.round(((sub.hoursContributed || 0) + hrs) * 10) / 10;
 
       // Badges
-      const badges = sub.badges || [];
-      const hasBadge = (name) => badges.some(b => b.name === name);
-      if (sub.drivesAttended >= 1 && !hasBadge('First Drive')) {
-        badges.push({ name: 'First Drive', icon: '', desc: 'Attended your first community volunteer drive!' });
-      }
-      if (sub.drivesAttended >= 5 && !hasBadge('Drive Regular')) {
-        badges.push({ name: 'Drive Regular', icon: '', desc: 'Attended 5 drives — a reliable iVolunteer!' });
-      }
-      if (sub.drivesAttended >= 10 && !hasBadge('Drive Pro')) {
-        badges.push({ name: 'Drive Pro', icon: '', desc: '10+ drives attended — true dedication!' });
-      }
-      if (sub.hoursContributed >= 25 && !hasBadge('Community Star')) {
-        badges.push({ name: 'Community Star', icon: '', desc: 'Completed over 25 volunteer hours!' });
-      }
-      if (sub.hoursContributed >= 50 && !hasBadge('Tricity Champion')) {
-        badges.push({ name: 'Tricity Champion', icon: '', desc: 'An exceptional 50+ hours contributed across the Tricity!' });
-      }
-      sub.badges = badges;
+      awardVolunteerBadges(sub);
 
       // Mark in upcomingDrives list
       if (upcomingIdx !== -1) {
@@ -881,7 +947,8 @@ const api = {
         hoursLogged: hrs,
         date: resolvedDate,
         location: resolvedLocation,
-        organizer: resolvedOrganizer
+        organizer: resolvedOrganizer,
+        isRecurring: isRecurringDrive
       };
 
       sub.attendedDrives.unshift(newAttended);
@@ -911,8 +978,8 @@ const api = {
       const userId = getCurrentUserId();
       if (!userId) throw createError('No token provided.', 401);
 
-      const { name, phone = '', city = '', bio = '', isVolunteer, availability, interests, skills } = body;
-      if (!name || !name.trim()) {
+      const { name, phone, city, bio, isVolunteer, availability, interests, skills } = body;
+      if (name !== undefined && (!name || !String(name).trim())) {
         throw createError('Name is required.', 400);
       }
 
@@ -950,10 +1017,10 @@ const api = {
 
       users[userIndex] = {
         ...existingUser,
-        name: name.trim(),
-        phone: phone.trim(),
-        city: city.trim(),
-        bio: bio.trim(),
+        name: name !== undefined ? String(name).trim() : existingUser.name,
+        phone: phone !== undefined ? String(phone).trim() : (existingUser.phone ?? ''),
+        city: city !== undefined ? String(city).trim() : (existingUser.city ?? ''),
+        bio: bio !== undefined ? String(bio).trim() : (existingUser.bio ?? ''),
         isVolunteer: updatedIsVol,
         volunteerSubProfile: updatedSubProfile
       };

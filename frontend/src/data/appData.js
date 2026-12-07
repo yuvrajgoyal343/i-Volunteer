@@ -283,7 +283,7 @@ export const volunteerActivities = [
     description: 'Collect, sort, and distribute winter sweaters, jackets, and thermal blankets to underprivileged families in colony settlements before cold waves.',
     type: 'clothingDrive',
     location: 'Sector 17 Plaza & Dhanas Colony, Chandigarh',
-    date: '2026-09-18',
+    date: '2027-01-18',
     spotsAvailable: 30,
     organiser: 'Tammana NGO'
   },
@@ -313,7 +313,7 @@ export const volunteerActivities = [
     description: 'Spend time with senior residents — reading Punjabi and Hindi newspapers, playing carrom or chess, and providing warm conversation.',
     type: 'elderCare',
     location: 'Sector 15-D, Chandigarh',
-    date: '2026-09-12',
+    date: '2027-01-12',
     spotsAvailable: 12,
     organiser: 'Lions Club Old Age Home'
   },
@@ -323,7 +323,7 @@ export const volunteerActivities = [
     description: 'Bring smiles to children in hospital pediatric wards through coloring activities, puppet storytelling, origami, and puzzle games.',
     type: 'teaching',
     location: 'Advanced Pediatric Centre (APC), Sector 12, Chandigarh',
-    date: '2026-09-22',
+    date: '2027-01-22',
     spotsAvailable: 8,
     organiser: 'Nanhi Jaan (Veeranwali Foundation)'
   },

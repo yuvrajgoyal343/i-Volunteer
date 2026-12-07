@@ -115,6 +115,7 @@ export default function PageTransition({
         <motion.div
           key={displayed.key}
           className="page-transition-view"
+          style={phase === 'idle' ? { transform: 'none' } : undefined}
           initial={
             phase === 'entering'
               ? { opacity: 0, y: enterOffset }

@@ -128,15 +128,15 @@ export default function DonatePage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const errs = validate();
-    setErrors(errs);
-    if (Object.keys(errs).length > 0) return;
-
     if (!user) {
       alert('Please sign in or create an account to submit your donation request.');
       navigate('/login');
       return;
     }
+
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
 
     setSubmitting(true);
     setSuccess('');

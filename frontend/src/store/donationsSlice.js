@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { todayStr } from '../services/api';
 
 const DONATIONS_STORAGE_KEY = 'ivolunteer_donations_v2';
 
@@ -44,7 +45,7 @@ export const createDonation = createAsyncThunk(
   async (donation, { rejectWithValue }) => {
     try {
       const donations = readStoredDonations();
-      const date = new Date().toISOString().split('T')[0];
+      const date = todayStr();
       const id = Date.now();
       const savedDonation = {
         ...donation,

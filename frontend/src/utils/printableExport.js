@@ -31,14 +31,18 @@ function triggerCanvasDownload(canvas, filename) {
   document.body.removeChild(link);
 }
 
-export function downloadCertificatePng({
+function renderCertificateCanvas({
   certificateId,
   issueDate,
+  eyebrow,
   recipientName,
-  volunteerId,
-  city,
-  drive,
-  volSub
+  subtitleLine,
+  statement,
+  metrics,
+  coordinatorTitle,
+  coordinatorSub,
+  sealTop,
+  sealBottom
 }) {
   const canvas = document.createElement('canvas');
   canvas.width = 1600;
@@ -46,15 +50,12 @@ export function downloadCertificatePng({
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Paper background
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle top accent band
   ctx.fillStyle = '#ECFDF5';
   ctx.fillRect(48, 48, canvas.width - 96, 150);
 
-  // Outer emerald frame & inner thin gold/emerald border
   ctx.strokeStyle = '#059669';
   ctx.lineWidth = 8;
   ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
@@ -63,7 +64,6 @@ export function downloadCertificatePng({
   ctx.lineWidth = 2;
   ctx.strokeRect(54, 54, canvas.width - 108, canvas.height - 108);
 
-  // Brand pill
   ctx.fillStyle = '#059669';
   ctx.fillRect(96, 84, 56, 56);
   ctx.fillStyle = '#FFFFFF';
@@ -79,7 +79,6 @@ export function downloadCertificatePng({
   ctx.font = '18px system-ui, -apple-system, sans-serif';
   ctx.fillText('Chandigarh Tricity & Punjab Community Registry', 172, 138);
 
-  // Right certificate metadata
   ctx.textAlign = 'right';
   ctx.fillStyle = '#047857';
   ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
@@ -88,26 +87,19 @@ export function downloadCertificatePng({
   ctx.font = '17px system-ui, -apple-system, sans-serif';
   ctx.fillText(`Issued: ${issueDate}`, canvas.width - 96, 138);
 
-  // Heading
   ctx.textAlign = 'center';
   ctx.fillStyle = '#059669';
   ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText(
-    drive ? 'CERTIFICATE OF DRIVE PARTICIPATION' : 'CERTIFICATE OF COMMUNITY IMPACT',
-    canvas.width / 2,
-    275
-  );
+  ctx.fillText(eyebrow, canvas.width / 2, 275);
 
   ctx.fillStyle = '#475569';
   ctx.font = '24px Georgia, serif';
   ctx.fillText('This is proudly presented to', canvas.width / 2, 330);
 
-  // Recipient Name
   ctx.fillStyle = '#0F172A';
   ctx.font = 'bold 58px Georgia, serif';
   ctx.fillText(recipientName || 'iVolunteer Member', canvas.width / 2, 408);
 
-  // Divider line under name
   ctx.strokeStyle = '#10B981';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -117,48 +109,11 @@ export function downloadCertificatePng({
 
   ctx.fillStyle = '#475569';
   ctx.font = '20px system-ui, -apple-system, sans-serif';
-  ctx.fillText(
-    `Volunteer ID: ${volunteerId || 'Active Volunteer'}${city ? `  •  ${city}` : ''}`,
-    canvas.width / 2,
-    472
-  );
+  ctx.fillText(subtitleLine, canvas.width / 2, 472);
 
-  // Body description
   ctx.fillStyle = '#1E293B';
   ctx.font = '24px system-ui, -apple-system, sans-serif';
-  let nextY = 540;
-  if (drive) {
-    nextY = wrapCanvasText(
-      ctx,
-      `In recognition of dedicated community service and verified participation in "${drive.driveTitle}" organized by ${drive.organizer || 'iVolunteer Social Welfare Network'} at ${drive.location || 'Chandigarh Tricity'} on ${drive.date}.`,
-      canvas.width / 2,
-      nextY,
-      1140,
-      36
-    );
-  } else {
-    nextY = wrapCanvasText(
-      ctx,
-      `In recognition of sustained commitment, compassion, and verified volunteer service supporting local shelters, food drives, and educational initiatives across Chandigarh Tricity & Punjab since ${volSub?.joinedDate || '2026'}.`,
-      canvas.width / 2,
-      nextY,
-      1140,
-      36
-    );
-  }
-
-  // Metric boxes
-  const metrics = drive
-    ? [
-        { label: 'VERIFIED SERVICE HOURS', value: `${drive.hoursLogged} hrs` },
-        { label: 'DRIVE DATE', value: drive.date || issueDate },
-        { label: 'VERIFICATION STATUS', value: 'Verified' }
-      ]
-    : [
-        { label: 'TOTAL HOURS LOGGED', value: `${volSub?.hoursContributed ?? 0} hrs` },
-        { label: 'DRIVES ATTENDED', value: `${volSub?.drivesAttended ?? 0}` },
-        { label: 'BADGES EARNED', value: `${volSub?.badges?.length ?? 0}` }
-      ];
+  const nextY = wrapCanvasText(ctx, statement, canvas.width / 2, 540, 1140, 36);
 
   const boxWidth = 340;
   const gap = 40;
@@ -182,7 +137,6 @@ export function downloadCertificatePng({
     ctx.fillText(m.label, x + boxWidth / 2, boxY + 98);
   });
 
-  // Footer signatory & seal
   ctx.textAlign = 'left';
   ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 2;
@@ -192,12 +146,11 @@ export function downloadCertificatePng({
   ctx.stroke();
   ctx.fillStyle = '#0F172A';
   ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Program Coordinator', 120, 992);
+  ctx.fillText(coordinatorTitle, 120, 992);
   ctx.fillStyle = '#64748B';
   ctx.font = '16px system-ui, -apple-system, sans-serif';
-  ctx.fillText('iVolunteer Community Verification Desk', 120, 1018);
+  ctx.fillText(coordinatorSub, 120, 1018);
 
-  // Seal badge
   ctx.beginPath();
   ctx.arc(canvas.width / 2, 968, 56, 0, Math.PI * 2);
   ctx.fillStyle = '#ECFDF5';
@@ -208,8 +161,8 @@ export function downloadCertificatePng({
   ctx.textAlign = 'center';
   ctx.fillStyle = '#047857';
   ctx.font = 'bold 15px system-ui, -apple-system, sans-serif';
-  ctx.fillText('VERIFIED', canvas.width / 2, 964);
-  ctx.fillText('2026', canvas.width / 2, 986);
+  ctx.fillText(sealTop, canvas.width / 2, 964);
+  ctx.fillText(sealBottom, canvas.width / 2, 986);
 
   ctx.textAlign = 'right';
   ctx.strokeStyle = '#94A3B8';
@@ -225,6 +178,74 @@ export function downloadCertificatePng({
   ctx.fillText(certificateId, canvas.width - 120, 1018);
 
   triggerCanvasDownload(canvas, `iVolunteer-${certificateId}.png`);
+}
+
+export function downloadCertificatePng({
+  certificateId,
+  issueDate,
+  recipientName,
+  volunteerId,
+  city,
+  drive,
+  volSub
+}) {
+  const statement = drive
+    ? `In recognition of dedicated community service and verified participation in "${drive.driveTitle}" organized by ${drive.organizer || 'iVolunteer Social Welfare Network'} at ${drive.location || 'Chandigarh Tricity'} on ${drive.date}.`
+    : `In recognition of sustained commitment, compassion, and verified volunteer service supporting local shelters, food drives, and educational initiatives across Chandigarh Tricity & Punjab since ${volSub?.joinedDate || '2026'}.`;
+
+  const metrics = drive
+    ? [
+        { label: 'VERIFIED SERVICE HOURS', value: `${drive.hoursLogged} hrs` },
+        { label: 'DRIVE DATE', value: drive.date || issueDate },
+        { label: 'VERIFICATION STATUS', value: 'Verified' }
+      ]
+    : [
+        { label: 'TOTAL HOURS LOGGED', value: `${volSub?.hoursContributed ?? 0} hrs` },
+        { label: 'DRIVES ATTENDED', value: `${volSub?.drivesAttended ?? 0}` },
+        { label: 'BADGES EARNED', value: `${volSub?.badges?.length ?? 0}` }
+      ];
+
+  renderCertificateCanvas({
+    certificateId,
+    issueDate,
+    eyebrow: drive ? 'CERTIFICATE OF DRIVE PARTICIPATION' : 'CERTIFICATE OF COMMUNITY IMPACT',
+    recipientName,
+    subtitleLine: `Volunteer ID: ${volunteerId || 'Active Volunteer'}${city ? `  •  ${city}` : ''}`,
+    statement,
+    metrics,
+    coordinatorTitle: 'Program Coordinator',
+    coordinatorSub: 'iVolunteer Community Verification Desk',
+    sealTop: 'VERIFIED',
+    sealBottom: '2026'
+  });
+}
+
+export function downloadDonorCertificatePng({
+  certificateId,
+  issueDate,
+  recipientName,
+  city,
+  totalDonations,
+  deliveredCount,
+  ngoCount
+}) {
+  renderCertificateCanvas({
+    certificateId,
+    issueDate,
+    eyebrow: '5+ DONATIONS MILESTONE CERTIFICATE',
+    recipientName,
+    subtitleLine: `Verified Donor Recognition${city ? `  •  ${city}` : ''}`,
+    statement: `In grateful appreciation of completing ${totalDonations} material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
+    metrics: [
+      { label: 'DONATIONS COMPLETED', value: `${totalDonations}` },
+      { label: 'DELIVERED TO NGOS', value: `${deliveredCount}` },
+      { label: 'NGOS SUPPORTED', value: `${ngoCount}` }
+    ],
+    coordinatorTitle: 'Donor Relations Desk',
+    coordinatorSub: 'iVolunteer Material Aid Registry',
+    sealTop: '5+ DONOR',
+    sealBottom: '2026'
+  });
 }
 
 export function downloadReceiptPng({
@@ -245,12 +266,10 @@ export function downloadReceiptPng({
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Outer card frame
   ctx.strokeStyle = '#CBD5E1';
   ctx.lineWidth = 3;
   ctx.strokeRect(40, 40, canvas.width - 80, canvas.height - 80);
 
-  // Header band
   ctx.fillStyle = '#0F172A';
   ctx.fillRect(40, 40, canvas.width - 80, 180);
 
@@ -277,7 +296,6 @@ export function downloadReceiptPng({
   ctx.font = '17px system-ui, -apple-system, sans-serif';
   ctx.fillText(`Issued: ${issueDate}`, canvas.width - 88, 142);
 
-  // Reference & status bar
   ctx.fillStyle = '#ECFDF5';
   ctx.fillRect(88, 260, canvas.width - 176, 86);
   ctx.strokeStyle = '#A7F3D0';
@@ -300,7 +318,6 @@ export function downloadReceiptPng({
   ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
   ctx.fillText(statusLabel, canvas.width - 116, 326);
 
-  // Two columns: Donor & Beneficiary
   const drawInfoBlock = (title, lines, x, y, width) => {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#64748B';
@@ -343,7 +360,6 @@ export function downloadReceiptPng({
     480
   );
 
-  // Itemized summary table
   let tableY = Math.max(donorY, ngoY) + 46;
   ctx.fillStyle = '#F1F5F9';
   ctx.fillRect(88, tableY, canvas.width - 176, 54);
@@ -376,7 +392,6 @@ export function downloadReceiptPng({
   ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
   ctx.fillText(donation.quantity || '1 unit', canvas.width - 112, tableY + 46);
 
-  // Timeline dates
   const metaY = tableY + 230;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#475569';
@@ -384,7 +399,6 @@ export function downloadReceiptPng({
   ctx.fillText(`Pledge Date: ${donation.date || issueDate}`, 88, metaY);
   ctx.fillText(`Last Status Update: ${donation.lastUpdated || donation.date || issueDate}`, 440, metaY);
 
-  // Advisory box
   const advY = metaY + 60;
   ctx.fillStyle = '#FFFBEB';
   ctx.fillRect(88, advY, canvas.width - 176, 118);
@@ -396,14 +410,13 @@ export function downloadReceiptPng({
   ctx.font = '16px system-ui, -apple-system, sans-serif';
   wrapCanvasText(
     ctx,
-    'This acknowledgment confirms non-cash material goods pledged or collected via iVolunteer for verified partner NGOs. It does not constitute a monetary Section 80G tax receipt.',
+    'This acknowledgment confirms non-cash material items pledged or collected via iVolunteer for verified partner NGOs. It does not constitute a monetary Section 80G tax receipt.',
     112,
     advY + 66,
     canvas.width - 224,
     24
   );
 
-  // Signature footer
   ctx.strokeStyle = '#CBD5E1';
   ctx.beginPath();
   ctx.moveTo(88, 1340);

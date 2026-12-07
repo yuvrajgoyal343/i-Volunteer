@@ -1,5 +1,5 @@
 // OrganisationsPage.jsx — Verified organisations directory with interactive modal & filters
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import LazyFooter from '../components/LazyFooter';
 import { useLazyList } from '../components/useLazyList';
@@ -17,7 +17,7 @@ function getCategoryColor(category) {
 }
 
 export default function OrganisationsPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [activeLocation, setActiveLocation] = useState('all');
@@ -37,10 +37,20 @@ export default function OrganisationsPage() {
     setSelectedNgo(found || null);
   }, [searchParams]);
 
+  const closeNgoModal = useCallback(() => {
+    setSelectedNgo(null);
+    if (searchParams.has('ngo') || searchParams.has('id')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('ngo');
+      nextParams.delete('id');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   useEffect(() => {
     if (!selectedNgo) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setSelectedNgo(null);
+      if (e.key === 'Escape') closeNgoModal();
     };
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
@@ -48,7 +58,7 @@ export default function OrganisationsPage() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [selectedNgo]);
+  }, [selectedNgo, closeNgoModal]);
 
   const filteredNgos = ngos.filter(ngo => {
     const matchCategory = activeCategory === 'all' || ngo.category === activeCategory;
@@ -257,7 +267,7 @@ export default function OrganisationsPage() {
         <Suspense fallback={null}>
           <NgoDetailModal
             selectedNgo={selectedNgo}
-            onClose={() => setSelectedNgo(null)}
+            onClose={closeNgoModal}
           />
         </Suspense>
       )}

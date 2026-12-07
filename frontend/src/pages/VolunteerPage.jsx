@@ -104,6 +104,12 @@ export default function VolunteerPage() {
     if (!user || !drive) return false;
     const upcoming = user.volunteerSubProfile?.upcomingDrives || [];
     const attended = user.volunteerSubProfile?.attendedDrives || [];
+    const isRecurring = typeof drive.date === 'string' && drive.date.trim().toLowerCase().startsWith('every');
+    if (isRecurring) {
+      return upcoming.some(
+        d => ((drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) && d.status !== 'Attended'
+      );
+    }
     return (
       upcoming.some(d => (drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) ||
       attended.some(d => (drive.id && d.driveId === drive.id) || (drive.title && d.driveTitle === drive.title))
@@ -124,7 +130,7 @@ export default function VolunteerPage() {
   const validate = () => {
     const errs = {};
     if (!form.name.trim()) errs.name = 'Please enter your full name.';
-    if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
+    if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       errs.email = 'Please enter a valid email address.';
     if (!form.phone.trim()) errs.phone = 'Please enter a valid phone number.';
     if (form.interests.length === 0) errs.interests = 'Select at least one area of interest.';
@@ -143,16 +149,15 @@ export default function VolunteerPage() {
 
     try {
       if (user) {
-        const customSkills = form.message
-          ? form.message.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)
-          : [];
-        const combinedSkills = customSkills.length ? customSkills : (user.volunteerSubProfile?.skills || ['Community Outreach']);
+        const existingSkills = user.volunteerSubProfile?.skills?.length
+          ? user.volunteerSubProfile.skills
+          : ['Community Outreach'];
 
         // Update volunteer subprofile with user's selected interests and availability
         await api.put('/volunteer/profile', {
           availability: form.availability,
           interests: form.interests,
-          skills: combinedSkills,
+          skills: existingSkills,
           priorExperience: form.message.trim()
         });
 
@@ -163,7 +168,7 @@ export default function VolunteerPage() {
           isVolunteer: true,
           availability: form.availability,
           interests: form.interests,
-          skills: combinedSkills
+          skills: existingSkills
         });
 
         await refreshProfile();

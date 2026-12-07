@@ -114,7 +114,7 @@ export default function LogVolunteerHoursModal({
                 type="number"
                 step="0.5"
                 min="0.5"
-                max="24"
+                max="12"
                 className="form-input"
                 value={logForm.hours}
                 onChange={(e) => setLogForm((f) => ({ ...f, hours: e.target.value }))}

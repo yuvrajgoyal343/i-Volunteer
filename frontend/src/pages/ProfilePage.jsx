@@ -161,12 +161,13 @@ export default function ProfilePage() {
 
   // Modal accessibility: Escape key and scroll lock
   useEffect(() => {
-    const isModalOpen = showEditModal || showLogHoursModal;
+    const isModalOpen = showEditModal || showLogHoursModal || showVolPrefModal;
     if (!isModalOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setShowEditModal(false);
         setShowLogHoursModal(false);
+        setShowVolPrefModal(false);
       }
     };
     document.body.style.overflow = 'hidden';
@@ -175,7 +176,7 @@ export default function ProfilePage() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showEditModal, showLogHoursModal]);
+  }, [showEditModal, showLogHoursModal, showVolPrefModal]);
 
   /* ── Open edit modal ── */
   const openEdit = () => {
@@ -211,6 +212,13 @@ export default function ProfilePage() {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editForm.name.trim()) { setEditError('Name is required.'); return; }
+    if (
+      user?.isVolunteer &&
+      !editForm.isVolunteer &&
+      !window.confirm('Are you sure you want to leave the volunteer program? You can re-activate anytime.')
+    ) {
+      return;
+    }
     setEditLoading(true);
     setEditError('');
     try {
@@ -388,6 +396,7 @@ export default function ProfilePage() {
           {activeTab === 'donations' && (
             <Suspense fallback={<PageLoader compact label="Loading donation history…" />}>
               <ProfileDonationsTab
+                user={user}
                 donations={donations}
                 donationsStatus={donationsStatus}
                 donationsError={donationsError}
@@ -402,6 +411,7 @@ export default function ProfilePage() {
           {activeTab === 'volunteer' && (
             <Suspense fallback={<PageLoader compact label="Loading volunteer profile…" />}>
               <ProfileVolunteerTab
+                user={user}
                 isVolunteer={user.isVolunteer}
                 volSub={volSub}
                 deactivatingVol={deactivatingVol}

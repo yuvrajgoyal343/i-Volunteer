@@ -593,6 +593,20 @@ body.dark-theme {
   color: #CBD5E1 !important;
 }
 
+[data-theme="dark"] .donor-milestone-card {
+  background-color: #0E1626 !important;
+  border-color: #243247 !important;
+}
+
+[data-theme="dark"] .donor-milestone-card.is-unlocked {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+}
+
+[data-theme="dark"] .donor-milestone-track {
+  background-color: #1E293B !important;
+}
+
 [data-theme="dark"] .vol-subprofile-banner {
   background: linear-gradient(135deg, #064E3B 0%, #0B1120 100%) !important;
   border: 1px solid rgba(16, 185, 129, 0.3) !important;
