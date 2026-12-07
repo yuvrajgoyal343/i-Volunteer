@@ -1840,14 +1840,16 @@
 }
 
 .cert-presented-to {
-  font-family: Georgia, serif;
+  font-family: 'Fraunces', Georgia, serif;
+  font-optical-sizing: auto;
   font-size: 15px;
   color: #475569;
   margin-bottom: 6px;
 }
 
 .cert-recipient {
-  font-family: Georgia, serif;
+  font-family: 'Fraunces', Georgia, serif;
+  font-optical-sizing: auto;
   font-size: clamp(1.75rem, 3.2vw, 2.5rem);
   font-weight: 700;
   color: #0F172A;
