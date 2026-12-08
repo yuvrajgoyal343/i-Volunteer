@@ -132,6 +132,14 @@ const LS_DONATIONS = 'ivolunteer_donations_v2';
 const LS_DELETED_DEMO_USER_IDS = 'ivolunteer_deleted_demo_user_ids';
 const LEGACY_USER_KEYS = ['ivolunteer_mock_users_v2', 'ivolunteer_mock_users', 'ivolunteer_users'];
 const LEGACY_DONATION_KEYS = ['ivolunteer_mock_donations_v2', 'ivolunteer_mock_donations', 'ivolunteer_donations'];
+const MILESTONE_BADGE_NAMES = new Set([
+  'First Drive',
+  'Community Helper',
+  'Drive Regular',
+  'Drive Pro',
+  'Community Star',
+  'Tricity Champion'
+]);
 
 function getDeletedDemoUserIds() {
   try {
@@ -216,7 +224,12 @@ function seedUsersOnce() {
 
     localStorage.setItem(LS_USERS, JSON.stringify(users));
     localStorage.setItem('ivolunteer_mock_users_v2', JSON.stringify(users));
-  } catch { /* storage blocked */ }
+  } catch (error) {
+    if (error instanceof ReferenceError || error instanceof TypeError || error instanceof SyntaxError) {
+      throw error;
+    }
+    /* storage blocked */
+  }
 }
 
 function seedDonationsOnce() {
@@ -256,22 +269,40 @@ function seedDonationsOnce() {
 
     localStorage.setItem(LS_DONATIONS, JSON.stringify(donations));
     localStorage.setItem('ivolunteer_mock_donations_v2', JSON.stringify(donations));
-  } catch { /* storage blocked */ }
+  } catch (error) {
+    if (error instanceof ReferenceError || error instanceof TypeError || error instanceof SyntaxError) {
+      throw error;
+    }
+    /* storage blocked */
+  }
 }
 
-// Run once at module load
-seedUsersOnce();
-seedDonationsOnce();
+function persistSyncedUserIfChanged(users, userIndex, beforeSnapshot) {
+  const user = users[userIndex];
+  if (!user?.volunteerSubProfile) return;
+  if (JSON.stringify(user.volunteerSubProfile) !== beforeSnapshot) {
+    try {
+      saveStoredUsers(users);
+    } catch {
+      // Ignore read-time persistence failures when storage is full
+    }
+  }
+}
 
 export function setToken(token, remember = true) {
   currentToken = token;
   try {
     if (token) {
       if (remember) {
-        localStorage.setItem('ivolunteer_token', token);
-        localStorage.setItem('iv_token', token);
-        sessionStorage.removeItem('ivolunteer_token');
-        sessionStorage.removeItem('iv_token');
+        try {
+          localStorage.setItem('ivolunteer_token', token);
+          localStorage.setItem('iv_token', token);
+          sessionStorage.removeItem('ivolunteer_token');
+          sessionStorage.removeItem('iv_token');
+        } catch {
+          sessionStorage.setItem('ivolunteer_token', token);
+          sessionStorage.setItem('iv_token', token);
+        }
       } else {
         sessionStorage.setItem('ivolunteer_token', token);
         sessionStorage.setItem('iv_token', token);
@@ -769,15 +800,6 @@ function dedupeAttendedHistory(attendedDrives) {
   return result;
 }
 
-const MILESTONE_BADGE_NAMES = new Set([
-  'First Drive',
-  'Community Helper',
-  'Drive Regular',
-  'Drive Pro',
-  'Community Star',
-  'Tricity Champion'
-]);
-
 function dedupeAndReconcileBadges(sub) {
   const stats = getVolunteerContributionStats(sub);
   const completedCount = stats.completedDrivesCount;
@@ -879,14 +901,17 @@ const api = {
       }
 
       const users = getStoredUsers();
-      const user = users.find((u) => u.id === userId);
+      const userIndex = users.findIndex((u) => u.id === userId);
+      const user = userIndex !== -1 ? users[userIndex] : null;
       if (!user) {
         clearToken();
         throw createError('User not found.', 404);
       }
 
       if (user.volunteerSubProfile) {
+        const beforeSync = JSON.stringify(user.volunteerSubProfile);
         syncVolunteerStats(user.volunteerSubProfile);
+        persistSyncedUserIfChanged(users, userIndex, beforeSync);
       }
       const { password: _, ...safeUser } = user;
       return { data: safeUser };
@@ -992,7 +1017,8 @@ const api = {
 
       const users = getStoredUsers();
       const lowerEmail = email.toLowerCase().trim();
-      const user = users.find((u) => u.email.toLowerCase() === lowerEmail);
+      const userIndex = users.findIndex((u) => u.email.toLowerCase() === lowerEmail);
+      const user = userIndex !== -1 ? users[userIndex] : null;
 
       if (!user) {
         throw createError('No account found with this email address.', 401);
@@ -1005,7 +1031,9 @@ const api = {
       currentToken = token;
 
       if (user.volunteerSubProfile) {
+        const beforeSync = JSON.stringify(user.volunteerSubProfile);
         syncVolunteerStats(user.volunteerSubProfile);
+        persistSyncedUserIfChanged(users, userIndex, beforeSync);
       }
       const { password: _, ...safeUser } = user;
       return {
@@ -1776,5 +1804,9 @@ const api = {
   clearToken,
   getToken
 };
+
+// Seed once after all module helpers & constants are initialized
+seedUsersOnce();
+seedDonationsOnce();
 
 export default api;
