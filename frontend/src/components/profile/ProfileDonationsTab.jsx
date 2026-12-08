@@ -70,8 +70,8 @@ export default function ProfileDonationsTab({
                   </div>
                   <p style={{ margin: '4px 0 0', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
                     {isCertUnlocked
-                      ? `${totalDonationsCount} delivered donations completed — certificate ready.`
-                      : `Complete ${remainingForCert} more delivered donation${remainingForCert === 1 ? '' : 's'} to unlock your certificate.`}
+                      ? `${totalDonationsCount} donations completed — certificate ready.`
+                      : `${remainingForCert} more donation${remainingForCert === 1 ? '' : 's'} to unlock your certificate.`}
                   </p>
                 </div>
 

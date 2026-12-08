@@ -12,7 +12,13 @@ export function isCompletedDonationStatus(status) {
 
 export function isEligibleMilestoneDonation(donation) {
   if (!donation || typeof donation !== 'object') return false;
-  return isCompletedDonationStatus(donation.status);
+  const normalized = String(donation.status || '').trim().toLowerCase();
+  return (
+    normalized === 'requested' ||
+    normalized === 'pickedup' ||
+    normalized === 'delivered' ||
+    normalized === 'completed'
+  );
 }
 
 export function dedupeDonations(donations) {
@@ -39,7 +45,7 @@ export function getDeliveredDonations(donations) {
 }
 
 export function getMilestoneEligibleDonations(donations) {
-  return getDeliveredDonations(donations);
+  return dedupeDonations(donations).filter((d) => isEligibleMilestoneDonation(d));
 }
 
 export function isValidAttendedDrive(entry) {
@@ -365,19 +371,15 @@ export function downloadDonorCertificatePng({
   if (Array.isArray(donations)) {
     const eligible = getMilestoneEligibleDonations(donations);
     finalCompleted = eligible.length;
-    finalDelivered = eligible.length;
+    finalDelivered = eligible.filter((d) => isCompletedDonationStatus(d.status)).length;
     finalNgoCount = new Set(
       eligible.map((d) => d.ngoName || (d.ngoId ? String(d.ngoId) : '')).filter(Boolean)
     ).size;
-  } else {
-    if (!Number.isFinite(finalCompleted) || !Number.isFinite(finalDelivered)) return false;
-    finalDelivered = Math.min(finalCompleted, Math.max(0, finalDelivered));
-    if (finalCompleted < DONATION_CERT_MILESTONE || finalDelivered < DONATION_CERT_MILESTONE) {
-      return false;
-    }
+  } else if (finalCompleted < DONATION_CERT_MILESTONE) {
+    return false;
   }
 
-  if (finalCompleted < DONATION_CERT_MILESTONE || finalDelivered < DONATION_CERT_MILESTONE) {
+  if (finalCompleted < DONATION_CERT_MILESTONE) {
     return false;
   }
 
@@ -387,7 +389,7 @@ export function downloadDonorCertificatePng({
     eyebrow: '5+ DONATIONS MILESTONE CERTIFICATE',
     recipientName,
     subtitleLine: `Verified Donor Recognition${city ? `  •  ${city}` : ''}`,
-    statement: `In grateful appreciation of completing ${finalCompleted} delivered material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
+    statement: `In grateful appreciation of completing ${finalCompleted} material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
     metrics: [
       { label: 'DONATIONS COMPLETED', value: `${finalCompleted}` },
       { label: 'DELIVERED TO NGOS', value: `${finalDelivered}` },
