@@ -100,7 +100,7 @@ export default function OrganisationsPage() {
       <section className="page-header">
         <div className="container">
           <h1>Verified <span className="gradient-text">Organisations</span></h1>
-          <p>Find genuine non-profit organisations, children homes, and elder care facilities near Chandigarh, Mohali, Panchkula, and across Punjab.</p>
+          <p>Verified non-profits, orphanages, and elder care homes across Chandigarh Tricity &amp; Punjab.</p>
         </div>
       </section>
 

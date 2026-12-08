@@ -1,7 +1,11 @@
 // VolunteerCertificateModal.jsx — Lazy-loaded printable/downloadable Volunteer Impact Certificate
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { downloadCertificatePng } from '../../utils/printableExport';
+import {
+  downloadCertificatePng,
+  getVolunteerContributionStats,
+  isDriveCertEligible
+} from '../../utils/printableExport';
 
 function formatDisplayDate() {
   return new Date().toLocaleDateString('en-IN', {
@@ -27,15 +31,19 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
   }, [onClose]);
 
   const volunteerId = volSub?.volunteerId || 'VOL-2026';
+  const stats = getVolunteerContributionStats(volSub);
+  const isEligible = drive ? isDriveCertEligible(drive, volSub) : stats.isImpactCertUnlocked;
   const certificateId = drive
     ? `CERT-${drive.driveId || 'DRV'}-${volunteerId.split('-').pop()}`
     : `CERT-${volunteerId}`;
   const issueDate = formatDisplayDate();
-  const recipientName = user?.name || 'iVolunteer Member';
-  const city = user?.city || 'Chandigarh Tricity';
-  const recentDrives = (volSub?.attendedDrives || []).slice(0, 4);
+  const recipientName = (user?.name || '').trim() || 'iVolunteer Member';
+  const city = (user?.city || '').trim() || 'Chandigarh Tricity';
+  const recentDrives = stats.attendedDrives.slice(0, 4);
+  const driveHours = drive ? Number(drive.hoursLogged) : 0;
 
   const handleDownloadPng = () => {
+    if (!isEligible) return;
     downloadCertificatePng({
       certificateId,
       issueDate,
@@ -45,6 +53,11 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
       drive,
       volSub
     });
+  };
+
+  const handlePrint = () => {
+    if (!isEligible) return;
+    window.print();
   };
 
   return createPortal(
@@ -64,14 +77,14 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
               {drive ? 'Drive Participation Certificate' : 'Volunteer Impact Certificate'}
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-              Print or select &ldquo;Save as PDF&rdquo; in your browser print dialog, or download as PNG.
+              Print, Save as PDF, or Download PNG.
             </p>
           </div>
           <div className="printable-modal-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadPng}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadPng} disabled={!isEligible}>
               Download PNG
             </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={handlePrint} disabled={!isEligible}>
               Print / Save PDF
             </button>
             <button type="button" className="modal-close" onClick={onClose} aria-label="Close certificate preview">
@@ -80,6 +93,16 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
           </div>
         </div>
 
+        {!isEligible ? (
+          <div style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
+            <h4 style={{ marginBottom: 'var(--space-2)' }}>Certificate Locked</h4>
+            <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
+              {drive
+                ? 'This drive must be completed and attended with valid volunteer service hours before its certificate can be issued.'
+                : 'Complete at least one attended community drive with positive volunteer hours to unlock your Volunteer Impact Certificate.'}
+            </p>
+          </div>
+        ) : (
         <article className="printable-doc printable-doc--certificate" aria-label="Volunteer Impact Certificate">
           <div className="cert-inner-frame">
             <header className="cert-header">
@@ -125,7 +148,7 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
                 {drive ? (
                   <>
                     <div className="cert-metric-box">
-                      <div className="cert-metric-val">{drive.hoursLogged} hrs</div>
+                      <div className="cert-metric-val">{driveHours} hrs</div>
                       <div className="cert-metric-lbl">Verified Service Hours</div>
                     </div>
                     <div className="cert-metric-box">
@@ -140,15 +163,15 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
                 ) : (
                   <>
                     <div className="cert-metric-box">
-                      <div className="cert-metric-val">{volSub?.hoursContributed ?? 0} hrs</div>
+                      <div className="cert-metric-val">{stats.totalHours} hrs</div>
                       <div className="cert-metric-lbl">Total Hours Contributed</div>
                     </div>
                     <div className="cert-metric-box">
-                      <div className="cert-metric-val">{volSub?.drivesAttended ?? 0}</div>
+                      <div className="cert-metric-val">{stats.completedDrivesCount}</div>
                       <div className="cert-metric-lbl">Drives Attended</div>
                     </div>
                     <div className="cert-metric-box">
-                      <div className="cert-metric-val">{volSub?.badges?.length ?? 0}</div>
+                      <div className="cert-metric-val">{stats.badgesCount}</div>
                       <div className="cert-metric-lbl">Achievement Badges</div>
                     </div>
                   </>
@@ -159,8 +182,8 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
                 <div className="cert-drives-summary">
                   <div className="cert-drives-heading">Verified Community Drives Record</div>
                   <ul>
-                    {recentDrives.map((item, idx) => (
-                      <li key={idx}>
+                    {recentDrives.map((item) => (
+                      <li key={`${item.driveId ?? item.driveTitle}-${item.date}`}>
                         <span>{item.driveTitle}</span>
                         <span>{item.date} • {item.hoursLogged} hrs</span>
                       </li>
@@ -190,6 +213,7 @@ export default function VolunteerCertificateModal({ user, volSub, drive = null, 
             </footer>
           </div>
         </article>
+        )}
       </div>
     </div>,
     document.body

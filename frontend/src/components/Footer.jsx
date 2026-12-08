@@ -11,7 +11,7 @@ export default function Footer() {
               <div className="logo-icon">iV</div>
               <span>iVolunteer</span>
             </Link>
-            <p>Connecting generous donors with verified organisations across Chandigarh, Mohali, Panchkula & Punjab to deliver food, clothing, books, medicines, and essential items to those who need them most.</p>
+            <p>Connecting donors and volunteers with verified NGOs across Chandigarh Tricity &amp; Punjab.</p>
           </div>
 
           <div className="footer-col">
@@ -46,10 +46,6 @@ export default function Footer() {
 
         <div className="footer-bottom">
           <p>© 2026 iVolunteer. All rights reserved.</p>
-          <p style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#10B981' }}></span>
-            Built with care for communities in Chandigarh & Punjab
-          </p>
         </div>
       </div>
     </footer>

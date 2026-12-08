@@ -100,7 +100,6 @@ export default function SignupPage() {
 
           <div className="login-form-header">
             <h2>Create an account</h2>
-            <p>Start your journey of giving back and making a local impact today.</p>
           </div>
 
           {apiError && (

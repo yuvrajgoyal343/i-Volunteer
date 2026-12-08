@@ -2,7 +2,12 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { donationTypeLabels } from '../../appData';
-import { downloadDonorCertificatePng } from '../../utils/printableExport';
+import {
+  DONATION_CERT_MILESTONE,
+  downloadDonorCertificatePng,
+  getMilestoneEligibleDonations,
+  isCompletedDonationStatus
+} from '../../utils/printableExport';
 
 function formatDisplayDate() {
   return new Date().toLocaleDateString('en-IN', {
@@ -27,25 +32,36 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
     };
   }, [onClose]);
 
-  const totalDonations = donations.length;
-  const deliveredCount = donations.filter((d) => d.status === 'delivered').length;
-  const ngoCount = new Set(donations.map((d) => d.ngoName || d.ngoId).filter(Boolean)).size || 1;
-  const recentDonations = donations.slice(0, 4);
+  const completedDonations = getMilestoneEligibleDonations(donations);
+  const totalDonations = completedDonations.length;
+  const deliveredCount = completedDonations.filter((d) => isCompletedDonationStatus(d.status)).length;
+  const isEligible = totalDonations >= DONATION_CERT_MILESTONE;
+  const ngoCount = new Set(
+    completedDonations.map((d) => d.ngoName || (d.ngoId ? String(d.ngoId) : '')).filter(Boolean)
+  ).size;
+  const recentDonations = completedDonations.slice(0, 4);
   const certificateId = `CERT-DONOR-${user?.id || '2026'}-5PLUS`;
   const issueDate = formatDisplayDate();
-  const recipientName = user?.name || 'iVolunteer Donor';
-  const city = user?.city || 'Chandigarh Tricity';
+  const recipientName = (user?.name || '').trim() || 'iVolunteer Donor';
+  const city = (user?.city || '').trim() || 'Chandigarh Tricity';
 
   const handleDownloadPng = () => {
+    if (!isEligible) return;
     downloadDonorCertificatePng({
       certificateId,
       issueDate,
       recipientName,
       city,
+      donations: completedDonations,
       totalDonations,
       deliveredCount,
       ngoCount
     });
+  };
+
+  const handlePrint = () => {
+    if (!isEligible) return;
+    window.print();
   };
 
   return createPortal(
@@ -65,14 +81,14 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
               5+ Donations Milestone Certificate
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-              Unlocked upon completing 5 donations on iVolunteer. Print / Save as PDF or download as PNG.
+              Print, Save as PDF, or Download PNG.
             </p>
           </div>
           <div className="printable-modal-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadPng}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadPng} disabled={!isEligible}>
               Download PNG
             </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={handlePrint} disabled={!isEligible}>
               Print / Save PDF
             </button>
             <button type="button" className="modal-close" onClick={onClose} aria-label="Close donor certificate preview">
@@ -81,6 +97,14 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
           </div>
         </div>
 
+        {!isEligible ? (
+          <div style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
+            <h4 style={{ marginBottom: 'var(--space-2)' }}>Certificate Locked</h4>
+            <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
+              Complete at least {DONATION_CERT_MILESTONE} donations to unlock your Donor Milestone Certificate ({totalDonations} / {DONATION_CERT_MILESTONE} so far).
+            </p>
+          </div>
+        ) : (
         <article className="printable-doc printable-doc--certificate" aria-label="5+ Donations Milestone Certificate">
           <div className="cert-inner-frame">
             <header className="cert-header">
@@ -163,6 +187,7 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
             </footer>
           </div>
         </article>
+        )}
       </div>
     </div>,
     document.body

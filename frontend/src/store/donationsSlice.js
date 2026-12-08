@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { todayStr } from '../services/api';
+import { dedupeDonations } from '../utils/printableExport';
 
 const DONATIONS_STORAGE_KEY = 'ivolunteer_donations_v2';
 
@@ -31,9 +32,12 @@ export const loadDonations = createAsyncThunk(
   'donations/load',
   async (userId, { rejectWithValue }) => {
     try {
-      return readStoredDonations()
-        .filter(donation => donation.userId === userId)
-        .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0) || (b.id || 0) - (a.id || 0));
+      const userDonations = dedupeDonations(
+        readStoredDonations().filter(donation => donation.userId === userId)
+      );
+      return userDonations.sort(
+        (a, b) => new Date(b.date || 0) - new Date(a.date || 0) || (b.id || 0) - (a.id || 0)
+      );
     } catch (error) {
       return rejectWithValue(error.message || 'Failed to load saved donations.');
     }
@@ -46,11 +50,16 @@ export const createDonation = createAsyncThunk(
     try {
       const donations = readStoredDonations();
       const date = todayStr();
-      const id = Date.now();
+      const maxId = donations.reduce((max, item) => Math.max(max, Number(item?.id) || 0), 0);
+      const id = Math.max(Date.now(), maxId + 1);
+      let donationRef = `DON-${id}-${Math.floor(Math.random() * 1000)}`;
+      while (donations.some((d) => d.donationRef === donationRef)) {
+        donationRef = `DON-${id}-${Math.floor(Math.random() * 10000)}`;
+      }
       const savedDonation = {
         ...donation,
         id,
-        donationRef: `DON-${id}-${Math.floor(Math.random() * 1000)}`,
+        donationRef,
         status: 'requested',
         date,
         lastUpdated: date

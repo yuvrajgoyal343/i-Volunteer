@@ -58,8 +58,8 @@ export default function AboutPage() {
       <section className="page-header" style={{ position: 'relative', overflow: 'hidden' }}>
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <h1>Connecting Compassion with <span className="gradient-text">Verified Need</span></h1>
-          <p style={{ maxWidth: 600, margin: '0 auto var(--space-6)' }}>
-            We ensure every item reaches genuine orphanages, elderly shelters, and community langars across Chandigarh Tricity &amp; Punjab.
+          <p style={{ maxWidth: 560, margin: '0 auto var(--space-6)' }}>
+            Verified aid reaching orphanages, elder homes, and langars across Chandigarh Tricity &amp; Punjab.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 'var(--space-6)', flexWrap: 'wrap' }}>
             {['100% 3-Stage NGO Audit', 'No Cash Handouts • Items Only', 'Hyper-Local Ground Verification'].map(chip => (
@@ -140,10 +140,7 @@ export default function AboutPage() {
           <LazySection minHeight={520} rootMargin="250px">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-8)', alignItems: 'start' }}>
               <div className="form-wrapper" style={{ background: 'var(--surface-card)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-md)', padding: 'var(--space-8)' }}>
-                <h3 style={{ fontSize: 'var(--font-size-xl)', marginBottom: 'var(--space-2)' }}>Get in Touch</h3>
-                <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-6)' }}>
-                  Have questions or need assistance with a large donation pickup? Send us a message.
-                </p>
+                <h3 style={{ fontSize: 'var(--font-size-xl)', marginBottom: 'var(--space-6)' }}>Get in Touch</h3>
                 {success && (
                   <div className="form-success visible" role="alert" style={{ marginBottom: 'var(--space-4)' }}>
                     {success}

@@ -2,6 +2,11 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { activityTypeLabels } from '../../appData';
+import { hasScheduledDriveEnded, isCancelledDrive } from '../../api';
+import {
+  getVolunteerContributionStats,
+  isDriveCertEligible
+} from '../../utils/printableExport';
 
 const VolunteerCertificateModal = lazy(() => import('../modals/VolunteerCertificateModal'));
 
@@ -17,6 +22,20 @@ export default function ProfileVolunteerTab({
   onMarkAttended
 }) {
   const [certPreview, setCertPreview] = useState(null);
+  const [markingKey, setMarkingKey] = useState(null);
+
+  const volStats = getVolunteerContributionStats(volSub);
+  const { isImpactCertUnlocked, totalHours, completedDrivesCount, badgesCount } = volStats;
+  const drivesAttendedCount = volSub?.drivesAttended ?? completedDrivesCount;
+
+  const handleMarkClick = async (drive, key) => {
+    setMarkingKey(key);
+    try {
+      await onMarkAttended(drive);
+    } finally {
+      setMarkingKey(null);
+    }
+  };
 
   return (
     <>
@@ -30,8 +49,8 @@ export default function ProfileVolunteerTab({
                 </svg>
               </div>
               <h2 style={{ marginBottom: 'var(--space-3)' }}>Become an Active Volunteer</h2>
-              <p style={{ maxWidth: 540, margin: '0 auto var(--space-6)', color: 'var(--color-text-secondary)' }}>
-                Choose your preferred causes, availability, and skills to register as a volunteer and participate in verified community drives across Chandigarh Tricity &amp; Punjab.
+              <p style={{ maxWidth: 480, margin: '0 auto var(--space-6)', color: 'var(--color-text-secondary)' }}>
+                Register to join verified drives across Chandigarh Tricity &amp; Punjab.
               </p>
               <button type="button" className="btn btn-primary btn-lg" onClick={onNavigateVolunteer}>
                 Become a Volunteer
@@ -55,8 +74,21 @@ export default function ProfileVolunteerTab({
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    onClick={() => setCertPreview({ drive: null })}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      ...(isImpactCertUnlocked ? {} : { opacity: 0.55, cursor: 'not-allowed' })
+                    }}
+                    disabled={!isImpactCertUnlocked}
+                    title={
+                      isImpactCertUnlocked
+                        ? 'View or download your Volunteer Impact Certificate'
+                        : 'Complete at least 1 attended drive with valid volunteer hours to unlock your Impact Certificate'
+                    }
+                    onClick={() => {
+                      if (isImpactCertUnlocked) setCertPreview({ drive: null });
+                    }}
                   >
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <circle cx="12" cy="8" r="7" />
@@ -91,17 +123,29 @@ export default function ProfileVolunteerTab({
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        style={{ fontSize: 12, padding: '4px 10px' }}
-                        onClick={() => setCertPreview({ drive: null })}
+                        style={{
+                          fontSize: 12,
+                          padding: '4px 10px',
+                          ...(isImpactCertUnlocked ? {} : { opacity: 0.55, cursor: 'not-allowed' })
+                        }}
+                        disabled={!isImpactCertUnlocked}
+                        title={
+                          isImpactCertUnlocked
+                            ? 'Download or print your Volunteer Impact Certificate'
+                            : 'Complete at least 1 attended drive with valid volunteer hours to unlock'
+                        }
+                        onClick={() => {
+                          if (isImpactCertUnlocked) setCertPreview({ drive: null });
+                        }}
                       >
                         Download Certificate
                       </button>
                     </div>
                     <div className="profile-impact-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
-                      <div className="impact-mini-card"><div className="impact-val" style={{ color: 'var(--color-primary)' }}>{volSub.hoursContributed}</div><div className="impact-lbl">Hours Contributed</div></div>
-                      <div className="impact-mini-card"><div className="impact-val" style={{ color: 'var(--color-accent)' }}>{volSub.drivesAttended}</div><div className="impact-lbl">Drives Attended</div></div>
-                      <div className="impact-mini-card"><div className="impact-val" style={{ color: '#8B5CF6' }}>{volSub.badges?.length ?? 0}</div><div className="impact-lbl">Badges Unlocked</div></div>
-                      <div className="impact-mini-card"><div className="impact-val" style={{ color: '#0284C7' }}>{volSub.attendedDrives?.length || 0}</div><div className="impact-lbl">Completed Drives</div></div>
+                      <div className="impact-mini-card"><div className="impact-val" style={{ color: 'var(--color-primary)' }}>{totalHours}</div><div className="impact-lbl">Hours Contributed</div></div>
+                      <div className="impact-mini-card"><div className="impact-val" style={{ color: 'var(--color-accent)' }}>{drivesAttendedCount}</div><div className="impact-lbl">Drives Attended</div></div>
+                      <div className="impact-mini-card"><div className="impact-val" style={{ color: '#8B5CF6' }}>{badgesCount}</div><div className="impact-lbl">Badges Unlocked</div></div>
+                      <div className="impact-mini-card"><div className="impact-val" style={{ color: '#0284C7' }}>{completedDrivesCount}</div><div className="impact-lbl">Completed Drives</div></div>
                     </div>
                   </div>
                 </div>
@@ -198,13 +242,19 @@ export default function ProfileVolunteerTab({
                             </tr>
                           </thead>
                           <tbody>
-                            {volSub.upcomingDrives.map((d) => (
-                              <tr key={`${d.id ?? d.title}`}>
+                            {volSub.upcomingDrives.map((d) => {
+                              const rowKey = `${d.id ?? d.title}`;
+                              const cancelled = isCancelledDrive(d);
+                              const endCheck = hasScheduledDriveEnded(d);
+                              const canMark = d.status !== 'Attended' && !cancelled && endCheck.ended;
+
+                              return (
+                              <tr key={rowKey}>
                                 <td><strong>{d.title}</strong></td>
                                 <td>{d.date}</td>
                                 <td>{d.location || 'Chandigarh Tricity'}</td>
                                 <td>
-                                  <span className={`badge ${d.status === 'Attended' ? 'badge-category' : 'badge-verified'}`}>
+                                  <span className={`badge ${d.status === 'Attended' || cancelled ? 'badge-category' : 'badge-verified'}`}>
                                     {d.status}
                                   </span>
                                 </td>
@@ -213,19 +263,30 @@ export default function ProfileVolunteerTab({
                                     <span className="badge badge-verified" style={{ fontSize: 11, padding: '4px 8px' }}>
                                       Attended
                                     </span>
+                                  ) : cancelled ? (
+                                    <span className="badge badge-category" style={{ fontSize: 11, padding: '4px 8px' }}>
+                                      Cancelled
+                                    </span>
                                   ) : (
                                     <button
                                       type="button"
                                       className="btn btn-primary btn-sm"
-                                      style={{ fontSize: 11, padding: '4px 10px' }}
-                                      onClick={() => onMarkAttended(d)}
+                                      style={{
+                                        fontSize: 11,
+                                        padding: '4px 10px',
+                                        ...(canMark ? {} : { opacity: 0.55, cursor: 'not-allowed' })
+                                      }}
+                                      disabled={!canMark || markingKey === rowKey}
+                                      title={!endCheck.ended ? endCheck.reason : 'Mark this drive as attended'}
+                                      onClick={() => handleMarkClick(d, rowKey)}
                                     >
-                                      Mark Attended
+                                      {markingKey === rowKey ? 'Saving…' : 'Mark Attended'}
                                     </button>
                                   )}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -233,81 +294,6 @@ export default function ProfileVolunteerTab({
                       <p style={{ color: 'var(--color-text-secondary)' }}>
                         No upcoming drives registered. <Link to="/volunteer">Browse available drives</Link>.
                       </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="card" style={{ marginTop: 'var(--space-6)' }}>
-                  <div className="card-body">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)', flexWrap: 'wrap', gap: 10 }}>
-                      <div>
-                        <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span>Attended Drives History</span>
-                          <span className="badge badge-verified" style={{ fontSize: 11 }}>Saved in Registry</span>
-                        </h3>
-                        <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>
-                          View your completed volunteer drives and download participation certificates.
-                        </p>
-                      </div>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={onOpenLogHours}>
-                        + Log Volunteer Hours
-                      </button>
-                    </div>
-
-                    {(volSub.attendedDrives || []).length > 0 ? (
-                      <div className="table-responsive">
-                        <table className="custom-table">
-                          <thead>
-                            <tr>
-                              <th>Drive Title</th>
-                              <th>Date Attended</th>
-                              <th>Location / Host</th>
-                              <th>Hours Served</th>
-                              <th>Status</th>
-                              <th>Certificate</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {volSub.attendedDrives.map((d) => (
-                              <tr key={`${d.driveId ?? d.driveTitle}-${d.date}`}>
-                                <td><strong>{d.driveTitle}</strong></td>
-                                <td>{d.date}</td>
-                                <td>{d.location} {d.organizer ? `• ${d.organizer}` : ''}</td>
-                                <td>
-                                  <span className="badge badge-category" style={{ fontWeight: 700 }}>
-                                    {d.hoursLogged} hrs
-                                  </span>
-                                </td>
-                                <td><span className="badge badge-verified">Verified</span></td>
-                                <td>
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline btn-sm"
-                                    style={{ fontSize: 11, padding: '4px 10px', whiteSpace: 'nowrap' }}
-                                    onClick={() => setCertPreview({ drive: d })}
-                                  >
-                                    Certificate
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div style={{ textAlign: 'center', padding: 'var(--space-8)' }}>
-                        <p style={{ color: 'var(--color-text-secondary)' }}>
-                          No attended drives logged yet. Attend a drive or log your service hours to build your community service history.
-                        </p>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          style={{ marginTop: 'var(--space-2)' }}
-                          onClick={onOpenLogHours}
-                        >
-                          Log Hours for Your Drive
-                        </button>
-                      </div>
                     )}
                   </div>
                 </div>
@@ -319,7 +305,7 @@ export default function ProfileVolunteerTab({
         )}
       </div>
 
-      {certPreview && (
+      {certPreview && ((certPreview.drive && isDriveCertEligible(certPreview.drive, volSub)) || (!certPreview.drive && isImpactCertUnlocked)) && (
         <Suspense fallback={null}>
           <VolunteerCertificateModal
             user={user}

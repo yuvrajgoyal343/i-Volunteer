@@ -1,12 +1,14 @@
-// ProfileDonationsTab.jsx — Lazy-loaded Donation History tab with 5-donation milestone & receipts
+// ProfileDonationsTab.jsx — Lazy-loaded Donation History tab with 5-donation milestone
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { donationTypeLabels, statusLabels } from '../../appData';
+import {
+  DONATION_CERT_MILESTONE,
+  dedupeDonations,
+  getMilestoneEligibleDonations
+} from '../../utils/printableExport';
 import { useLazyList } from '../useLazyList';
 
-const DONATION_CERT_MILESTONE = 5;
-
-const DonationReceiptModal = lazy(() => import('../modals/DonationReceiptModal'));
 const DonorCertificateModal = lazy(() => import('../modals/DonorCertificateModal'));
 
 export default function ProfileDonationsTab({
@@ -18,12 +20,11 @@ export default function ProfileDonationsTab({
   setDonationFilter,
   onRetry
 }) {
-  const [selectedDonation, setSelectedDonation] = useState(null);
   const [showDonorCert, setShowDonorCert] = useState(false);
 
-  const allDonations = donations || [];
-  const deliveredDonations = allDonations.filter((d) => d.status === 'delivered');
-  const totalDonationsCount = deliveredDonations.length;
+  const allDonations = dedupeDonations(donations || []);
+  const eligibleDonations = getMilestoneEligibleDonations(allDonations);
+  const totalDonationsCount = eligibleDonations.length;
   const remainingForCert = Math.max(0, DONATION_CERT_MILESTONE - totalDonationsCount);
   const isCertUnlocked = totalDonationsCount >= DONATION_CERT_MILESTONE;
   const milestonePct = Math.min(100, Math.round((totalDonationsCount / DONATION_CERT_MILESTONE) * 100));
@@ -49,10 +50,7 @@ export default function ProfileDonationsTab({
         <div className="card">
           <div className="card-body">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
-              <div>
-                <h2>Your Donation History</h2>
-                <p style={{ color: 'var(--color-text-secondary)' }}>Chronological record of all items you have donated on iVolunteer.</p>
-              </div>
+              <h2 style={{ margin: 0 }}>Your Donation History</h2>
               <Link to="/donate" className="btn btn-primary btn-sm">+ New Donation Request</Link>
             </div>
 
@@ -72,8 +70,8 @@ export default function ProfileDonationsTab({
                   </div>
                   <p style={{ margin: '4px 0 0', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
                     {isCertUnlocked
-                      ? `You have completed ${totalDonationsCount} donations on iVolunteer. Download or print your verified donor certificate.`
-                      : `Complete ${remainingForCert} more donation${remainingForCert === 1 ? '' : 's'} to unlock your printable Donor Milestone Certificate.`}
+                      ? `${totalDonationsCount} donations completed — certificate ready.`
+                      : `${remainingForCert} more donation${remainingForCert === 1 ? '' : 's'} to unlock your certificate.`}
                   </p>
                 </div>
 
@@ -152,23 +150,10 @@ export default function ProfileDonationsTab({
                         <span><strong>Qty:</strong> {d.quantity}</span> •&nbsp;
                         <span><strong>NGO:</strong> {d.ngoName || 'Verified NGO'}</span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', marginTop: 8, flexWrap: 'wrap' }}>
+                      <div style={{ marginTop: 8 }}>
                         <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
                           Pickup: {d.pickupAddress} • Date: {d.date}
                         </span>
-                        <button
-                          type="button"
-                          className="btn btn-outline btn-sm"
-                          style={{ fontSize: '12px', padding: '5px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                          onClick={() => setSelectedDonation(d)}
-                        >
-                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <polyline points="6 9 6 2 18 2 18 9" />
-                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                            <rect x="6" y="14" width="12" height="8" />
-                          </svg>
-                          Receipt / Slip
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -187,21 +172,11 @@ export default function ProfileDonationsTab({
         </div>
       </div>
 
-      {selectedDonation && (
-        <Suspense fallback={null}>
-          <DonationReceiptModal
-            user={user}
-            donation={selectedDonation}
-            onClose={() => setSelectedDonation(null)}
-          />
-        </Suspense>
-      )}
-
-      {showDonorCert && (
+      {showDonorCert && isCertUnlocked && (
         <Suspense fallback={null}>
           <DonorCertificateModal
             user={user}
-            donations={deliveredDonations}
+            donations={eligibleDonations}
             onClose={() => setShowDonorCert(false)}
           />
         </Suspense>

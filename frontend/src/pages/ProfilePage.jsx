@@ -4,7 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '../context';
 import { loadDonations } from '../store/donationsSlice';
-import api from '../api';
+import api, { hasScheduledDriveEnded, isCancelledDrive, resolveScheduledDriveHours } from '../api';
+import { volunteerActivities } from '../data/appData';
+import { dedupeDonations, getDeliveredDonations, getVolunteerContributionStats } from '../utils/printableExport';
 import LazyFooter from '../components/LazyFooter';
 import PageLoader from '../components/PageLoader';
 
@@ -96,23 +98,41 @@ export default function ProfilePage() {
 
 
   // Log Hours Modal state
-  const [showLogHoursModal, setShowLogHoursModal] = useState(false);
-  const [logForm, setLogForm] = useState({
+  const emptyLogForm = {
+    driveId: '',
     driveTitle: '',
-    hours: 3.5,
+    driveDate: '',
+    hours: '',
     location: 'Chandigarh Tricity',
     organizer: 'iVolunteer Social Welfare Network',
     notes: ''
-  });
+  };
+  const [showLogHoursModal, setShowLogHoursModal] = useState(false);
+  const [logForm, setLogForm] = useState(emptyLogForm);
   const [logLoading, setLogLoading] = useState(false);
   const [logError, setLogError]     = useState('');
 
   const handleMarkUpcomingAttended = async (drive) => {
+    if (!drive) return;
+    if (isCancelledDrive(drive)) {
+      alert('Cancelled drives cannot be marked as attended.');
+      return;
+    }
+    if (drive.status === 'Attended') {
+      alert('This drive has already been marked as attended.');
+      return;
+    }
+    const endCheck = hasScheduledDriveEnded(drive);
+    if (!endCheck.ended) {
+      alert(endCheck.reason);
+      return;
+    }
+    const scheduledHrs = resolveScheduledDriveHours(drive);
     try {
       await api.post('/volunteer/mark-attended', {
         driveId: drive.id,
         driveTitle: drive.title,
-        hoursEstimate: drive.hours || 3.5,
+        ...(scheduledHrs ? { hoursEstimate: scheduledHrs } : {}),
         location: drive.location,
         organizer: drive.organizer || drive.organiser
       });
@@ -125,12 +145,39 @@ export default function ProfilePage() {
 
   const handleLogHoursSubmit = async (e) => {
     e.preventDefault();
-    if (!logForm.driveTitle.trim()) {
+    if (logLoading) return;
+    const title = logForm.driveTitle.trim();
+    if (!title) {
       setLogError('Please choose or enter a drive title.');
       return;
     }
-    if (!logForm.hours || isNaN(Number(logForm.hours)) || Number(logForm.hours) <= 0) {
+    const parsedHours = Number(logForm.hours);
+    if (!logForm.hours || !Number.isFinite(parsedHours) || parsedHours <= 0) {
       setLogError('Please enter valid hours contributed (> 0).');
+      return;
+    }
+    if (parsedHours > 12) {
+      setLogError('Hours per drive cannot exceed 12.');
+      return;
+    }
+
+    const activeUpcoming = (user?.volunteerSubProfile?.upcomingDrives || []).find(
+      (d) => ((logForm.driveId && d.id === logForm.driveId) || d.title === title) && d.status !== 'Attended'
+    );
+    const catalogMatch = volunteerActivities.find(
+      (a) => (logForm.driveId && a.id === logForm.driveId) || a.title === title
+    );
+    if (isCancelledDrive(activeUpcoming, catalogMatch)) {
+      setLogError('Cancelled drives do not qualify for volunteer hours.');
+      return;
+    }
+    const endCheck = activeUpcoming
+      ? hasScheduledDriveEnded(activeUpcoming, catalogMatch)
+      : catalogMatch
+      ? hasScheduledDriveEnded(null, catalogMatch)
+      : { ended: true };
+    if (!endCheck.ended) {
+      setLogError(endCheck.reason);
       return;
     }
 
@@ -138,14 +185,16 @@ export default function ProfilePage() {
     setLogError('');
     try {
       await api.post('/volunteer/log-hours', {
-        driveTitle: logForm.driveTitle.trim(),
-        hours: Number(logForm.hours),
+        ...(logForm.driveId ? { driveId: logForm.driveId } : {}),
+        driveTitle: title,
+        ...(logForm.driveDate ? { date: logForm.driveDate } : {}),
+        hours: parsedHours,
         location: logForm.location.trim() || 'Chandigarh Tricity',
         organizer: logForm.organizer.trim() || 'iVolunteer Social Welfare Network'
       });
       await refreshProfile();
       setShowLogHoursModal(false);
-      setLogForm({ driveTitle: '', hours: 3.5, location: 'Chandigarh Tricity', organizer: 'iVolunteer Social Welfare Network', notes: '' });
+      setLogForm(emptyLogForm);
     } catch (err) {
       setLogError(err.response?.data?.error || 'Failed to log volunteer hours.');
     } finally {
@@ -256,11 +305,13 @@ export default function ProfilePage() {
   };
 
   /* ── Derived stats ── */
-  const totalDonations  = donations?.length || 0;
-  const deliveredItems  = (donations || []).filter(d => d.status === 'delivered').length;
+  const uniqueDonations = dedupeDonations(donations);
+  const totalDonations  = uniqueDonations.length;
+  const deliveredItems  = getDeliveredDonations(uniqueDonations).length;
   const volSub          = user?.volunteerSubProfile;
-  const volHours        = volSub?.hoursContributed ?? 0;
-  const volDrives       = volSub?.drivesAttended   ?? 0;
+  const volStats        = getVolunteerContributionStats(volSub);
+  const volHours        = volStats.totalHours;
+  const volDrives       = volSub?.drivesAttended ?? volStats.completedDrivesCount;
 
   if (!user) return null;
 
@@ -382,7 +433,7 @@ export default function ProfilePage() {
                       <div className="impact-mini-card"><div className="impact-val">{volDrives}</div><div className="impact-lbl">Drives Attended</div></div>
                     </div>
                     <div className="cta-box-mini">
-                      <p><strong>Want to make a new donation?</strong> Pick up requested food, clothing, books, or medicines.</p>
+                      <p>Donate food, clothes, books, or medicines.</p>
                       <Link to="/donate" className="btn btn-primary btn-sm" style={{ marginTop: 'var(--space-2)', display: 'inline-block' }}>Make a Donation</Link>
                     </div>
                   </div>
@@ -418,7 +469,7 @@ export default function ProfilePage() {
                 onNavigateVolunteer={() => navigate('/volunteer')}
                 onDeactivateVolunteer={deactivateVolunteer}
                 onOpenEditPrefs={openEditVolPreferences}
-                onOpenLogHours={() => { setLogError(''); setShowLogHoursModal(true); }}
+                onOpenLogHours={() => { setLogError(''); setLogForm(emptyLogForm); setShowLogHoursModal(true); }}
                 onMarkAttended={handleMarkUpcomingAttended}
               />
             </Suspense>

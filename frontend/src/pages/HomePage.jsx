@@ -98,7 +98,6 @@ export default function HomePage() {
         <div className="container">
           <div className="section-header">
             <h2>The Impact <span className="impact-heading-accent">So Far</span></h2>
-            <p>Verified community contributions reaching families and shelters across Chandigarh Tricity &amp; Punjab.</p>
           </div>
           <div className="impact-stats">
             {[

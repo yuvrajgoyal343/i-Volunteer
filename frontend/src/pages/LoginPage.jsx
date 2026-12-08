@@ -81,7 +81,6 @@ export default function LoginPage() {
 
           <div className="login-form-header">
             <h2>Welcome back</h2>
-            <p>Sign in to manage your donations and volunteering activity.</p>
           </div>
 
           <div style={{

@@ -1,5 +1,6 @@
 // LogVolunteerHoursModal.jsx — Lazy-loaded modal for logging volunteer service hours
 import { volunteerActivities } from '../../data/appData';
+import { isCancelledDrive, resolveScheduledDriveHours } from '../../api';
 
 export default function LogVolunteerHoursModal({
   volSub,
@@ -10,6 +11,10 @@ export default function LogVolunteerHoursModal({
   onSubmit,
   onClose
 }) {
+  const activeUpcoming = (volSub?.upcomingDrives || []).filter(
+    (d) => d.status !== 'Attended' && !isCancelledDrive(d)
+  );
+
   return (
     <div
       className="modal-overlay visible"
@@ -42,12 +47,7 @@ export default function LogVolunteerHoursModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-4)' }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem' }}>Log Volunteer Hours</h3>
-            <p style={{ margin: '4px 0 0', fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)' }}>
-              Log your service hours to track your contribution and earn achievement badges.
-            </p>
-          </div>
+          <h3 style={{ margin: 0, fontSize: '1.25rem' }}>Log Volunteer Hours</h3>
           <button
             type="button"
             className="modal-close"
@@ -74,11 +74,18 @@ export default function LogVolunteerHoursModal({
               style={{ marginBottom: 8 }}
               value={logForm.driveTitle}
               onChange={(e) => {
-                const selUpcoming = (volSub?.upcomingDrives || []).find((d) => d.title === e.target.value);
-                const sel = selUpcoming || volunteerActivities.find((a) => a.title === e.target.value);
+                const title = e.target.value;
+                const selUpcoming = activeUpcoming.find((d) => d.title === title);
+                const selCatalog = volunteerActivities.find((a) => a.title === title);
+                const sel = selUpcoming || selCatalog;
+                const scheduledHours = resolveScheduledDriveHours(selUpcoming, selCatalog);
+                const rawUpcomingDate = selUpcoming?.scheduledDate || (selUpcoming?.date && !String(selUpcoming.date).trim().toLowerCase().startsWith('every') ? selUpcoming.date : '');
                 setLogForm((prev) => ({
                   ...prev,
-                  driveTitle: e.target.value,
+                  driveId: sel?.id ?? '',
+                  driveTitle: title,
+                  driveDate: rawUpcomingDate,
+                  hours: scheduledHours ? String(scheduledHours) : '',
                   location: sel ? sel.location : prev.location,
                   organizer: sel ? (sel.organiser || sel.organizer) : prev.organizer
                 }));
@@ -86,10 +93,10 @@ export default function LogVolunteerHoursModal({
               required
             >
               <option value="">Select a community drive from the verified list...</option>
-              {volSub?.upcomingDrives?.length > 0 && (
+              {activeUpcoming.length > 0 && (
                 <optgroup label="Your Registered Drives">
-                  {volSub.upcomingDrives.map((d, idx) => (
-                    <option key={`up-${idx}`} value={d.title}>
+                  {activeUpcoming.map((d) => (
+                    <option key={`up-${d.id ?? d.title}`} value={d.title}>
                       {d.title} ({d.organizer || d.organiser})
                     </option>
                   ))}
@@ -115,6 +122,7 @@ export default function LogVolunteerHoursModal({
                 step="0.5"
                 min="0.5"
                 max="12"
+                placeholder="e.g. 2.5"
                 className="form-input"
                 value={logForm.hours}
                 onChange={(e) => setLogForm((f) => ({ ...f, hours: e.target.value }))}

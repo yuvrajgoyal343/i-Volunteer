@@ -178,8 +178,8 @@ export default function DonatePage() {
           <h1>
             Donate Essentials, <span className="gradient-text">Transform Lives</span>
           </h1>
-          <p style={{ maxWidth: 500, margin: '0 auto var(--space-6)' }}>
-            Free doorstep pickup of your essentials, delivered directly to verified homes across Chandigarh Tricity.
+          <p style={{ maxWidth: 460, margin: '0 auto var(--space-6)' }}>
+            Free doorstep pickup to verified homes across Chandigarh Tricity.
           </p>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: 'var(--space-6)', flexWrap: 'wrap' }}>
@@ -203,12 +203,7 @@ export default function DonatePage() {
             {/* Donation Form Card */}
             <div className="form-wrapper">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)' }}>
-                <div>
-                  <h2 style={{ fontSize: 'var(--font-size-xl)', margin: 0 }}>Schedule a Pickup</h2>
-                  <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-secondary)', marginTop: 4 }}>
-                    Fill in item details and select an organisation
-                  </p>
-                </div>
+                <h2 style={{ fontSize: 'var(--font-size-xl)', margin: 0 }}>Schedule a Pickup</h2>
                 <span className="badge badge-verified">Direct Delivery</span>
               </div>
 

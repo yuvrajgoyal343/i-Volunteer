@@ -105,14 +105,25 @@ export default function VolunteerPage() {
     const upcoming = user.volunteerSubProfile?.upcomingDrives || [];
     const attended = user.volunteerSubProfile?.attendedDrives || [];
     const isRecurring = typeof drive.date === 'string' && drive.date.trim().toLowerCase().startsWith('every');
+    const isCancelled = (entry) => {
+      const s = String(entry?.status || '').trim().toLowerCase();
+      return s === 'cancelled' || s === 'canceled' || Boolean(entry?.cancelled || entry?.isCancelled);
+    };
     if (isRecurring) {
       return upcoming.some(
-        d => ((drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) && d.status !== 'Attended'
+        d =>
+          ((drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) &&
+          d.status !== 'Attended' &&
+          !isCancelled(d)
       );
     }
     return (
-      upcoming.some(d => (drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) ||
-      attended.some(d => (drive.id && d.driveId === drive.id) || (drive.title && d.driveTitle === drive.title))
+      upcoming.some(
+        d => ((drive.id && d.id === drive.id) || (drive.title && d.title === drive.title)) && !isCancelled(d)
+      ) ||
+      attended.some(
+        d => ((drive.id && d.driveId === drive.id) || (drive.title && d.driveTitle === drive.title)) && !isCancelled(d)
+      )
     );
   };
 
@@ -289,8 +300,8 @@ export default function VolunteerPage() {
           <h1>
             Give Your Time, <span className="gradient-text">Spark Real Change</span>
           </h1>
-          <p style={{ maxWidth: 560, margin: '0 auto var(--space-8)' }}>
-            Join volunteers across Chandigarh Tricity distributing meals, teaching children, and serving local communities.
+          <p style={{ maxWidth: 480, margin: '0 auto var(--space-8)' }}>
+            Serve verified community drives across Chandigarh Tricity &amp; Punjab.
           </p>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: 'var(--space-6)', flexWrap: 'wrap' }}>
@@ -357,13 +368,9 @@ export default function VolunteerPage() {
                   </svg>
                 </div>
 
-                <h2 style={{ fontSize: 'var(--font-size-2xl)', marginBottom: 'var(--space-2)' }}>
+                <h2 style={{ fontSize: 'var(--font-size-2xl)', marginBottom: 'var(--space-5)' }}>
                   You are already a volunteer
                 </h2>
-
-                <p style={{ color: 'var(--color-text-secondary)', maxWidth: 480, margin: '0 auto var(--space-6)', fontSize: 'var(--font-size-md)' }}>
-                  Your volunteer profile is active. Browse drives below, track your hours, or update your preferences.
-                </p>
 
                 <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
                   <Link to="/profile" className="btn btn-primary btn-md">
@@ -401,9 +408,6 @@ export default function VolunteerPage() {
                   <h2 style={{ fontSize: 'var(--font-size-xl)' }}>
                     {user?.isVolunteer ? 'Update Your Causes & Availability' : 'Become an Active Volunteer'}
                   </h2>
-                  <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)' }}>
-                    Select the causes you wish to support and when you are available for community drives.
-                  </p>
                 </div>
 
               {success && (
@@ -581,9 +585,6 @@ export default function VolunteerPage() {
           {/* Ongoing Activities Section */}
           <div className="section-header" id="community-drives" style={{ textAlign: 'center', marginBottom: 'var(--space-6)' }}>
             <h2>Upcoming Community Drives in Chandigarh &amp; Punjab</h2>
-            <p style={{ maxWidth: 640, margin: '0 auto' }}>
-              Explore confirmed volunteer drives happening this week. Click any drive to RSVP your spot.
-            </p>
           </div>
 
           {/* Interactive Filter Bar */}

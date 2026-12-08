@@ -3,6 +3,117 @@
 const CANVAS_SANS = '"Bricolage Grotesque", system-ui, -apple-system, sans-serif';
 const CANVAS_SERIF = '"Fraunces", Georgia, serif';
 
+export const DONATION_CERT_MILESTONE = 5;
+
+export function isCompletedDonationStatus(status) {
+  const normalized = String(status || '').trim().toLowerCase();
+  return normalized === 'delivered' || normalized === 'completed';
+}
+
+export function isEligibleMilestoneDonation(donation) {
+  if (!donation || typeof donation !== 'object') return false;
+  const normalized = String(donation.status || '').trim().toLowerCase();
+  return (
+    normalized === 'requested' ||
+    normalized === 'pickedup' ||
+    normalized === 'delivered' ||
+    normalized === 'completed'
+  );
+}
+
+export function dedupeDonations(donations) {
+  if (!Array.isArray(donations)) return [];
+  const seenIds = new Set();
+  const seenRefs = new Set();
+  const result = [];
+
+  for (const item of donations) {
+    if (!item || typeof item !== 'object') continue;
+    const idKey = item.id !== undefined && item.id !== null ? String(item.id).trim() : '';
+    const refKey = item.donationRef ? String(item.donationRef).trim().toLowerCase() : '';
+    if (idKey && seenIds.has(idKey)) continue;
+    if (refKey && seenRefs.has(refKey)) continue;
+    if (idKey) seenIds.add(idKey);
+    if (refKey) seenRefs.add(refKey);
+    result.push(item);
+  }
+  return result;
+}
+
+export function getDeliveredDonations(donations) {
+  return dedupeDonations(donations).filter((d) => isCompletedDonationStatus(d.status));
+}
+
+export function getMilestoneEligibleDonations(donations) {
+  return dedupeDonations(donations).filter((d) => isEligibleMilestoneDonation(d));
+}
+
+export function isValidAttendedDrive(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  const status = String(entry.status || '').trim().toLowerCase();
+  if (
+    status === 'cancelled' ||
+    status === 'confirmed' ||
+    status === 'pending' ||
+    status === 'registered' ||
+    status === 'upcoming' ||
+    status === 'scheduled' ||
+    entry.cancelled ||
+    entry.isCancelled
+  ) {
+    return false;
+  }
+  const title = String(entry.driveTitle || entry.title || '').trim();
+  if (!title) return false;
+  const hrs = Number(entry.hoursLogged);
+  return Number.isFinite(hrs) && hrs > 0 && hrs <= 12;
+}
+
+export function getVolunteerContributionStats(volSub) {
+  const rawAttended = Array.isArray(volSub?.attendedDrives) ? volSub.attendedDrives : [];
+  const seen = new Set();
+  const validAttendedDrives = [];
+
+  for (const entry of rawAttended) {
+    if (!isValidAttendedDrive(entry)) continue;
+    const driveKey = String(entry.driveId ?? entry.driveTitle ?? entry.title ?? '').trim().toLowerCase();
+    const dateKey = String(entry.date || '').trim();
+    const dedupeKey = `${driveKey}::${dateKey}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    validAttendedDrives.push(entry);
+  }
+
+  const totalHours = Math.round(
+    validAttendedDrives.reduce((sum, item) => sum + Number(item.hoursLogged), 0) * 10
+  ) / 10;
+  const completedDrivesCount = validAttendedDrives.length;
+  const badgesCount = Array.isArray(volSub?.badges) ? volSub.badges.length : 0;
+  const isImpactCertUnlocked = completedDrivesCount >= 1 && totalHours > 0;
+
+  return {
+    attendedDrives: validAttendedDrives,
+    totalHours,
+    completedDrivesCount,
+    badgesCount,
+    isImpactCertUnlocked
+  };
+}
+
+export function isDriveCertEligible(drive, volSub) {
+  if (!isValidAttendedDrive(drive)) return false;
+  const { attendedDrives } = getVolunteerContributionStats(volSub);
+  if (!attendedDrives.length) return false;
+  return attendedDrives.some((item) => {
+    const sameId = drive.driveId && item.driveId && drive.driveId === item.driveId;
+    const driveTitleNorm = String(drive.driveTitle || drive.title || '').trim().toLowerCase();
+    const itemTitleNorm = String(item.driveTitle || item.title || '').trim().toLowerCase();
+    const sameTitle = Boolean(driveTitleNorm && itemTitleNorm && driveTitleNorm === itemTitleNorm);
+    const sameDate = !drive.date || !item.date || String(drive.date) === String(item.date);
+    return (sameId || sameTitle) && sameDate;
+  });
+}
+
 function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
   const words = String(text || '').split(/\s+/);
   let line = '';
@@ -192,20 +303,28 @@ export function downloadCertificatePng({
   drive,
   volSub
 }) {
+  const stats = getVolunteerContributionStats(volSub);
+  if (drive) {
+    if (!isDriveCertEligible(drive, volSub)) return false;
+  } else if (!stats.isImpactCertUnlocked) {
+    return false;
+  }
+
+  const driveHours = drive ? Number(drive.hoursLogged) : 0;
   const statement = drive
     ? `In recognition of dedicated community service and verified participation in "${drive.driveTitle}" organized by ${drive.organizer || 'iVolunteer Social Welfare Network'} at ${drive.location || 'Chandigarh Tricity'} on ${drive.date}.`
     : `In recognition of sustained commitment, compassion, and verified volunteer service supporting local shelters, food drives, and educational initiatives across Chandigarh Tricity & Punjab since ${volSub?.joinedDate || '2026'}.`;
 
   const metrics = drive
     ? [
-        { label: 'VERIFIED SERVICE HOURS', value: `${drive.hoursLogged} hrs` },
+        { label: 'VERIFIED SERVICE HOURS', value: `${driveHours} hrs` },
         { label: 'DRIVE DATE', value: drive.date || issueDate },
         { label: 'VERIFICATION STATUS', value: 'Verified' }
       ]
     : [
-        { label: 'TOTAL HOURS LOGGED', value: `${volSub?.hoursContributed ?? 0} hrs` },
-        { label: 'DRIVES ATTENDED', value: `${volSub?.drivesAttended ?? 0}` },
-        { label: 'BADGES EARNED', value: `${volSub?.badges?.length ?? 0}` }
+        { label: 'TOTAL HOURS LOGGED', value: `${stats.totalHours} hrs` },
+        { label: 'DRIVES ATTENDED', value: `${stats.completedDrivesCount}` },
+        { label: 'BADGES EARNED', value: `${stats.badgesCount}` }
       ];
 
   renderCertificateCanvas({
@@ -221,6 +340,7 @@ export function downloadCertificatePng({
     sealTop: 'VERIFIED',
     sealBottom: '2026'
   });
+  return true;
 }
 
 export function downloadDonorCertificatePng({
@@ -228,27 +348,48 @@ export function downloadDonorCertificatePng({
   issueDate,
   recipientName,
   city,
+  donations,
   totalDonations,
   deliveredCount,
   ngoCount
 }) {
+  let finalCompleted = Number(totalDonations ?? 0);
+  let finalDelivered = Number(deliveredCount ?? totalDonations ?? 0);
+  let finalNgoCount = Number(ngoCount ?? 0);
+
+  if (Array.isArray(donations)) {
+    const eligible = getMilestoneEligibleDonations(donations);
+    finalCompleted = eligible.length;
+    finalDelivered = eligible.filter((d) => isCompletedDonationStatus(d.status)).length;
+    finalNgoCount = new Set(
+      eligible.map((d) => d.ngoName || (d.ngoId ? String(d.ngoId) : '')).filter(Boolean)
+    ).size;
+  } else if (finalCompleted < DONATION_CERT_MILESTONE) {
+    return false;
+  }
+
+  if (finalCompleted < DONATION_CERT_MILESTONE) {
+    return false;
+  }
+
   renderCertificateCanvas({
     certificateId,
     issueDate,
     eyebrow: '5+ DONATIONS MILESTONE CERTIFICATE',
     recipientName,
     subtitleLine: `Verified Donor Recognition${city ? `  •  ${city}` : ''}`,
-    statement: `In grateful appreciation of completing ${totalDonations} material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
+    statement: `In grateful appreciation of completing ${finalCompleted} material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
     metrics: [
-      { label: 'DONATIONS COMPLETED', value: `${totalDonations}` },
-      { label: 'DELIVERED TO NGOS', value: `${deliveredCount}` },
-      { label: 'NGOS SUPPORTED', value: `${ngoCount}` }
+      { label: 'DONATIONS COMPLETED', value: `${finalCompleted}` },
+      { label: 'DELIVERED TO NGOS', value: `${finalDelivered}` },
+      { label: 'NGOS SUPPORTED', value: `${finalNgoCount}` }
     ],
     coordinatorTitle: 'Donor Relations Desk',
     coordinatorSub: 'iVolunteer Material Aid Registry',
     sealTop: '5+ DONOR',
     sealBottom: '2026'
   });
+  return true;
 }
 
 export function downloadReceiptPng({
