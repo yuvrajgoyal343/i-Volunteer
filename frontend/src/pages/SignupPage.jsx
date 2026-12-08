@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import api from '../api';
+import { sendWelcomeEmail } from '../services/emailService';
 import '../css/login.css';
 
 export default function SignupPage() {
@@ -32,6 +33,7 @@ export default function SignupPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     const errs = validate();
     setErrors(errs);
     setApiError('');
@@ -47,6 +49,7 @@ export default function SignupPage() {
         city: form.city.trim(),
         isVolunteer: form.isVolunteer
       });
+      await sendWelcomeEmail(res.data.user);
       login(res.data.token, res.data.user);
     } catch (err) {
       setApiError(err.response?.data?.error || 'Registration failed. Please try again.');

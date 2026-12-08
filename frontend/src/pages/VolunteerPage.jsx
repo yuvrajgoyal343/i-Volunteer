@@ -237,6 +237,7 @@ export default function VolunteerPage() {
   };
 
   const confirmRsvp = async () => {
+    if (rsvpSubmitting) return;
     if (!user) {
       alert('Please sign in or create an account to RSVP for volunteer drives!');
       navigate('/login');

@@ -6,6 +6,7 @@ import LazyFooter from '../components/LazyFooter';
 import { ngos } from '../appData';
 import { useAuth } from '../context/useAuth';
 import { createDonation } from '../store/donationsSlice';
+import { sendDonationConfirmationEmail } from '../services/emailService';
 
 const DONATION_TYPES = [
   {
@@ -128,6 +129,7 @@ export default function DonatePage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!user) {
       alert('Please sign in or create an account to submit your donation request.');
       navigate('/login');
@@ -152,7 +154,16 @@ export default function DonatePage() {
         ngoName: selectedNgo?.name ?? ''
       })).unwrap();
 
-      setSuccess(`Donation request submitted successfully! Pickup Reference: ${donation.donationRef}`);
+      const emailResult = await sendDonationConfirmationEmail({
+        user,
+        donation,
+        ngo: selectedNgo
+      });
+      const emailNotice = emailResult.sent
+        ? ` Confirmation email sent to ${user.email}.`
+        : '';
+
+      setSuccess(`Donation request submitted successfully! Pickup Reference: ${donation.donationRef}.${emailNotice}`);
       setForm({
         type: 'food',
         description: '',
