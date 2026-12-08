@@ -95,6 +95,31 @@
   background-color: rgba(16, 185, 129, 0.04);
 }
 
+/* Danger buttons */
+.btn-danger {
+  background-color: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+}
+
+.btn-danger:hover {
+  background-color: #B91C1C;
+  border-color: #B91C1C;
+  color: #FFFFFF;
+}
+
+.btn-danger-outline {
+  background-color: transparent;
+  color: var(--color-error, #DC2626);
+  border-color: var(--color-error-border, #FECACA);
+}
+
+.btn-danger-outline:hover {
+  background-color: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+}
+
 /* Small button */
 .btn-sm {
   padding: var(--space-2) var(--space-4);

@@ -40,6 +40,22 @@ export function resetEmailServiceState() {
   }
 }
 
+/**
+ * Remove any cached welcome email throttle entry when an account is permanently deleted.
+ */
+export function clearWelcomeEmailThrottle(email) {
+  if (typeof email !== 'string' || !email.trim()) return;
+  const dedupeKey = `welcome:${email.trim().toLowerCase()}`;
+  inMemoryTimestamps.delete(dedupeKey);
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(`${STORAGE_PREFIX}${dedupeKey}`);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 function readEnv() {
   if (customConfig?.env) return customConfig.env;
   if (typeof import.meta !== 'undefined' && import.meta.env) {

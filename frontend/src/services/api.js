@@ -5,6 +5,7 @@
 
 import { volunteerActivities } from '../data/appData';
 import { dedupeDonations, getVolunteerContributionStats } from '../utils/printableExport';
+import { clearWelcomeEmailThrottle } from './emailService';
 
 /* ─── Seed Data (Real Chandigarh Tricity & Punjab) ─── */
 // NOTE: Passwords below are stored in plaintext for client-side demo purposes only.
@@ -127,14 +128,41 @@ const INITIAL_DONATIONS = [
 let currentToken = null;
 
 /* ─── localStorage Keys ─── */
-const LS_USERS     = 'ivolunteer_users_v2';
+const LS_USERS = 'ivolunteer_users_v2';
 const LS_DONATIONS = 'ivolunteer_donations_v2';
+const LS_DELETED_DEMO_USER_IDS = 'ivolunteer_deleted_demo_user_ids';
+const LEGACY_USER_KEYS = ['ivolunteer_mock_users_v2', 'ivolunteer_mock_users', 'ivolunteer_users'];
+const LEGACY_DONATION_KEYS = ['ivolunteer_mock_donations_v2', 'ivolunteer_mock_donations', 'ivolunteer_donations'];
+
+function getDeletedDemoUserIds() {
+  try {
+    const raw = localStorage.getItem(LS_DELETED_DEMO_USER_IDS);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function removeMatchingRecordsFromKeys(keys, predicate) {
+  keys.forEach((key) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        localStorage.setItem(key, JSON.stringify(parsed.filter(predicate)));
+      }
+    } catch { /* ignore storage errors */ }
+  });
+}
 
 /* ─── Seed-once helpers with automatic legacy migration ─── */
 function seedUsersOnce() {
   try {
     let users = [];
     const raw = localStorage.getItem(LS_USERS);
+    const deletedDemoIds = getDeletedDemoUserIds();
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
@@ -143,15 +171,19 @@ function seedUsersOnce() {
     }
 
     // Automatically migrate any users from legacy storage keys (e.g. ivolunteer_mock_users_v2)
-    const legacyKeys = ['ivolunteer_mock_users_v2', 'ivolunteer_mock_users', 'ivolunteer_users'];
-    legacyKeys.forEach(key => {
+    LEGACY_USER_KEYS.forEach(key => {
       try {
         const legacyRaw = localStorage.getItem(key);
         if (legacyRaw) {
           const legacyUsers = JSON.parse(legacyRaw);
           if (Array.isArray(legacyUsers)) {
             legacyUsers.forEach(lu => {
-              if (lu && lu.email && !users.some(u => u.email?.toLowerCase() === lu.email.toLowerCase())) {
+              if (
+                lu &&
+                lu.email &&
+                !deletedDemoIds.includes(lu.id) &&
+                !users.some(u => u.email?.toLowerCase() === lu.email.toLowerCase())
+              ) {
                 users.push(lu);
               }
             });
@@ -160,11 +192,12 @@ function seedUsersOnce() {
       } catch {}
     });
 
-    if (!users.length) {
-      users = JSON.parse(JSON.stringify(INITIAL_USERS));
+    const availableInitialUsers = INITIAL_USERS.filter((iu) => !deletedDemoIds.includes(iu.id));
+    if (!users.length && raw === null) {
+      users = JSON.parse(JSON.stringify(availableInitialUsers));
     } else {
-      // Ensure initial demo users exist if not present
-      INITIAL_USERS.forEach(iu => {
+      // Ensure non-deleted initial demo users exist if not present
+      availableInitialUsers.forEach(iu => {
         if (!users.some(u => u.id === iu.id || u.email?.toLowerCase() === iu.email.toLowerCase())) {
           users.push(iu);
         }
@@ -198,8 +231,7 @@ function seedDonationsOnce() {
       } catch {}
     }
 
-    const legacyKeys = ['ivolunteer_mock_donations_v2', 'ivolunteer_mock_donations', 'ivolunteer_donations'];
-    legacyKeys.forEach(key => {
+    LEGACY_DONATION_KEYS.forEach(key => {
       try {
         const legacyRaw = localStorage.getItem(key);
         if (legacyRaw) {
@@ -219,7 +251,7 @@ function seedDonationsOnce() {
       } catch {}
     });
 
-    if (!donations.length) {
+    if (!donations.length && raw === null) {
       donations = JSON.parse(JSON.stringify(INITIAL_DONATIONS));
     }
 
@@ -1416,6 +1448,65 @@ const api = {
     }
 
     throw createError(`Not Found: PUT ${url}`, 404);
+  },
+
+  async delete(url) {
+    await delay();
+    const cleanUrl = url.replace(/^\/api/, '');
+
+    // Permanently delete current user account and all associated localStorage data
+    if (cleanUrl === '/profile' || cleanUrl === '/account') {
+      const userId = getCurrentUserId();
+      if (!userId) throw createError('No token provided.', 401);
+
+      const users = getStoredUsers();
+      const targetUser = users.find((u) => u.id === userId);
+      if (!targetUser) throw createError('User not found.', 404);
+
+      const targetEmailLower = String(targetUser.email || '').trim().toLowerCase();
+      const remainingUsers = users.filter((u) => u.id !== userId);
+      saveStoredUsers(remainingUsers);
+
+      removeMatchingRecordsFromKeys(
+        ['ivolunteer_mock_users', 'ivolunteer_users'],
+        (u) => u && u.id !== userId && String(u.email || '').trim().toLowerCase() !== targetEmailLower
+      );
+
+      if (INITIAL_USERS.some((iu) => iu.id === userId)) {
+        try {
+          const deletedIds = getDeletedDemoUserIds();
+          if (!deletedIds.includes(userId)) {
+            deletedIds.push(userId);
+            localStorage.setItem(LS_DELETED_DEMO_USER_IDS, JSON.stringify(deletedIds));
+          }
+        } catch { /* ignore storage errors */ }
+      }
+
+      const donations = getStoredDonations();
+      const remainingDonations = donations.filter((d) => d.userId !== userId);
+      saveStoredDonations(remainingDonations);
+      removeMatchingRecordsFromKeys(['ivolunteer_mock_donations', 'ivolunteer_donations'], (d) => d && d.userId !== userId);
+
+      if (targetEmailLower) {
+        removeMatchingRecordsFromKeys(
+          ['ivolunteer_guest_registrations'],
+          (g) => String(g?.email || '').trim().toLowerCase() !== targetEmailLower
+        );
+      }
+
+      clearWelcomeEmailThrottle(targetUser.email);
+      clearToken();
+
+      return {
+        data: {
+          message: 'Account and saved data permanently deleted.',
+          deletedUserId: userId,
+          deletedEmail: targetUser.email
+        }
+      };
+    }
+
+    throw createError(`Not Found: DELETE ${url}`, 404);
   },
 
   setToken,

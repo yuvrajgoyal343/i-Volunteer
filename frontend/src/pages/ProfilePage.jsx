@@ -11,6 +11,7 @@ import LazyFooter from '../components/LazyFooter';
 import PageLoader from '../components/PageLoader';
 
 const EditProfileModal = lazy(() => import('../components/modals/EditProfileModal'));
+const DeleteAccountModal = lazy(() => import('../components/modals/DeleteAccountModal'));
 const LogVolunteerHoursModal = lazy(() => import('../components/modals/LogVolunteerHoursModal'));
 const EditVolunteerPrefsModal = lazy(() => import('../components/modals/EditVolunteerPrefsModal'));
 const ProfileDonationsTab = lazy(() => import('../components/profile/ProfileDonationsTab'));
@@ -26,7 +27,7 @@ function getInitials(name) {
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, logout } = useAuth();
   const dispatch = useDispatch();
   const donations = useSelector(state => state.donations.items);
   const donationsStatus = useSelector(state => state.donations.status);
@@ -51,6 +52,11 @@ export default function ProfilePage() {
 
   // Volunteer deactivate loading
   const [deactivatingVol, setDeactivatingVol] = useState(false);
+
+  // Account delete modal state
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteLoading, setDeleteLoading]     = useState(false);
+  const [deleteError, setDeleteError]         = useState('');
 
   // Volunteer Preferences Edit Modal state
   const [showVolPrefModal, setShowVolPrefModal] = useState(false);
@@ -210,13 +216,16 @@ export default function ProfilePage() {
 
   // Modal accessibility: Escape key and scroll lock
   useEffect(() => {
-    const isModalOpen = showEditModal || showLogHoursModal || showVolPrefModal;
+    const isModalOpen = showEditModal || showLogHoursModal || showVolPrefModal || showDeleteModal;
     if (!isModalOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setShowEditModal(false);
         setShowLogHoursModal(false);
         setShowVolPrefModal(false);
+        if (!deleteLoading) {
+          setShowDeleteModal(false);
+        }
       }
     };
     document.body.style.overflow = 'hidden';
@@ -225,7 +234,7 @@ export default function ProfilePage() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showEditModal, showLogHoursModal, showVolPrefModal]);
+  }, [showEditModal, showLogHoursModal, showVolPrefModal, showDeleteModal, deleteLoading]);
 
   /* ── Open edit modal ── */
   const openEdit = () => {
@@ -301,6 +310,32 @@ export default function ProfilePage() {
       alert(err.response?.data?.error || 'Could not update volunteer status.');
     } finally {
       setDeactivatingVol(false);
+    }
+  };
+
+  /* ── Permanently delete account from localStorage ── */
+  const openDeleteAccountModal = () => {
+    setShowEditModal(false);
+    setDeleteError('');
+    setShowDeleteModal(true);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteLoading) return;
+    setDeleteLoading(true);
+    setDeleteError('');
+    try {
+      await api.delete('/profile');
+      setShowDeleteModal(false);
+      document.body.style.overflow = '';
+      navigate('/login', {
+        replace: true,
+        state: { accountDeletedMessage: 'Your account and saved data have been permanently deleted from local storage.' }
+      });
+      logout();
+    } catch (err) {
+      setDeleteError(err.response?.data?.error || 'Could not delete your account. Please try again.');
+      setDeleteLoading(false);
     }
   };
 
@@ -487,6 +522,7 @@ export default function ProfilePage() {
                 editLoading={editLoading}
                 onSubmit={handleEditSubmit}
                 onCancel={() => setActiveTab('overview')}
+                onOpenDeleteAccount={openDeleteAccountModal}
               />
             </Suspense>
           )}
@@ -507,6 +543,23 @@ export default function ProfilePage() {
             onSubmit={handleEditSubmit}
             onClose={() => setShowEditModal(false)}
             onNavigateVolunteer={() => navigate('/volunteer')}
+            onOpenDeleteAccount={openDeleteAccountModal}
+          />
+        </Suspense>
+      )}
+
+      {/* Delete Account Confirmation Modal */}
+      {showDeleteModal && (
+        <Suspense fallback={null}>
+          <DeleteAccountModal
+            userEmail={user.email}
+            donationsCount={totalDonations}
+            deleteLoading={deleteLoading}
+            deleteError={deleteError}
+            onConfirm={handleDeleteAccount}
+            onClose={() => {
+              if (!deleteLoading) setShowDeleteModal(false);
+            }}
           />
         </Suspense>
       )}

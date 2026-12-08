@@ -8,7 +8,8 @@ export default function EditProfileModal({
   editLoading,
   onSubmit,
   onClose,
-  onNavigateVolunteer
+  onNavigateVolunteer,
+  onOpenDeleteAccount
 }) {
   return (
     <div
@@ -135,13 +136,20 @@ export default function EditProfileModal({
             )}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-3)', marginTop: 'var(--space-6)' }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={editLoading}>
-              {editLoading ? 'Saving…' : 'Save Changes'}
-            </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-3)', marginTop: 'var(--space-6)', flexWrap: 'wrap' }}>
+            {onOpenDeleteAccount ? (
+              <button type="button" className="btn btn-danger-outline btn-sm" onClick={onOpenDeleteAccount} disabled={editLoading}>
+                Delete Account
+              </button>
+            ) : <span />}
+            <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={editLoading}>
+                {editLoading ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

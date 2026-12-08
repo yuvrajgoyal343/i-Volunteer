@@ -7,7 +7,8 @@ export default function ProfileEditTab({
   editSuccess,
   editLoading,
   onSubmit,
-  onCancel
+  onCancel,
+  onOpenDeleteAccount
 }) {
   return (
     <div className="profile-tab-content active">
@@ -148,6 +149,33 @@ export default function ProfileEditTab({
           </form>
         </div>
       </div>
+
+      {onOpenDeleteAccount && (
+        <div
+          className="card"
+          style={{
+            maxWidth: '780px',
+            margin: 'var(--space-6) auto 0',
+            borderColor: 'var(--color-error-border, #FECACA)'
+          }}
+        >
+          <div className="card-body">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+              <div style={{ maxWidth: '520px' }}>
+                <h3 style={{ margin: 0, fontSize: 'var(--font-size-lg)', color: 'var(--color-error, #DC2626)' }}>
+                  Delete Account
+                </h3>
+                <p style={{ color: 'var(--color-text-secondary)', margin: '4px 0 0 0', fontSize: 'var(--font-size-sm)' }}>
+                  Permanently remove your profile, donation records, and volunteer history from local storage. This action cannot be undone.
+                </p>
+              </div>
+              <button type="button" className="btn btn-danger" onClick={onOpenDeleteAccount}>
+                Delete Account
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

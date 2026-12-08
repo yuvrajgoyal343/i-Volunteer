@@ -1,12 +1,14 @@
 // LoginPage.jsx — User login with real backend auth
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import api from '../api';
 import '../css/login.css';
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const location = useLocation();
+  const deletedMessage = location.state?.accountDeletedMessage || '';
 
   const [form, setForm]       = useState({ email: '', password: '' });
   const [errors, setErrors]   = useState({});
@@ -82,6 +84,21 @@ export default function LoginPage() {
           <div className="login-form-header">
             <h2>Welcome back</h2>
           </div>
+
+          {deletedMessage && (
+            <div style={{
+              marginBottom: '1rem',
+              padding: '0.75rem 1rem',
+              backgroundColor: 'var(--color-success-bg, #ecfdf5)',
+              borderRadius: 'var(--radius-md, 8px)',
+              color: 'var(--color-primary-dark, #047857)',
+              border: '1px solid var(--color-primary-200, #a7f3d0)',
+              fontSize: '0.875rem',
+              fontWeight: 600
+            }}>
+              {deletedMessage}
+            </div>
+          )}
 
           <div style={{
             marginBottom: '1.25rem',
