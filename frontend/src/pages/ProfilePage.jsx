@@ -128,12 +128,15 @@ export default function ProfilePage() {
       alert('This drive has already been marked as attended.');
       return;
     }
-    const endCheck = hasScheduledDriveEnded(drive);
+    const catalogMatch = volunteerActivities.find(
+      (a) => (drive.id && a.id === drive.id) || a.title === drive.title
+    );
+    const endCheck = hasScheduledDriveEnded(drive, catalogMatch);
     if (!endCheck.ended) {
       alert(endCheck.reason);
       return;
     }
-    const scheduledHrs = resolveScheduledDriveHours(drive);
+    const scheduledHrs = resolveScheduledDriveHours(drive, catalogMatch);
     try {
       await api.post('/volunteer/mark-attended', {
         driveId: drive.id,
@@ -170,18 +173,28 @@ export default function ProfilePage() {
     const activeUpcoming = (user?.volunteerSubProfile?.upcomingDrives || []).find(
       (d) => ((logForm.driveId && d.id === logForm.driveId) || d.title === title) && d.status !== 'Attended'
     );
+    const zeroHourAttended = !activeUpcoming
+      ? (user?.volunteerSubProfile?.attendedDrives || []).find(
+          (d) => ((logForm.driveId && d.driveId === logForm.driveId) || d.driveTitle === title) && !(Number(d.hoursLogged) > 0)
+        )
+      : null;
+    if (!activeUpcoming && !zeroHourAttended) {
+      setLogError('You can only log hours for a drive you have registered for.');
+      return;
+    }
     const catalogMatch = volunteerActivities.find(
       (a) => (logForm.driveId && a.id === logForm.driveId) || a.title === title
     );
-    if (isCancelledDrive(activeUpcoming, catalogMatch)) {
+    if (isCancelledDrive(activeUpcoming, zeroHourAttended, catalogMatch)) {
       setLogError('Cancelled drives do not qualify for volunteer hours.');
       return;
     }
-    const endCheck = activeUpcoming
-      ? hasScheduledDriveEnded(activeUpcoming, catalogMatch)
-      : catalogMatch
-      ? hasScheduledDriveEnded(null, catalogMatch)
-      : { ended: true };
+    const endCheck = hasScheduledDriveEnded(
+      activeUpcoming || zeroHourAttended,
+      catalogMatch,
+      new Date(),
+      logForm.driveDate || null
+    );
     if (!endCheck.ended) {
       setLogError(endCheck.reason);
       return;

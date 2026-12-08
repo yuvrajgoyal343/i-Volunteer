@@ -219,8 +219,8 @@ export default function VolunteerPage() {
           }
           localStorage.setItem('ivolunteer_guest_registrations', JSON.stringify(guestVolunteers));
           setSuccess(`Registration received for ${form.name}! Please sign in or create an account to view confirmed drives and service milestones.`);
-        } catch {
-          setSuccess(`Registration received for ${form.name}! Please sign in or create an account to view confirmed drives and service milestones.`);
+        } catch (storageErr) {
+          alert(storageErr?.message || 'Unable to save registration to browser storage. Please check storage permissions or free space and try again.');
         }
       }
     } catch (err) {

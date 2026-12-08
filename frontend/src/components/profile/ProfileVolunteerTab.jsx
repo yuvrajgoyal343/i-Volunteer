@@ -1,7 +1,7 @@
 // ProfileVolunteerTab.jsx — Lazy-loaded Volunteer Subprofile tab with printable certificates
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { activityTypeLabels } from '../../appData';
+import { activityTypeLabels, volunteerActivities } from '../../appData';
 import { hasScheduledDriveEnded, isCancelledDrive } from '../../api';
 import {
   getVolunteerContributionStats,
@@ -245,7 +245,10 @@ export default function ProfileVolunteerTab({
                             {volSub.upcomingDrives.map((d) => {
                               const rowKey = `${d.id ?? d.title}`;
                               const cancelled = isCancelledDrive(d);
-                              const endCheck = hasScheduledDriveEnded(d);
+                              const catalogMatch = volunteerActivities.find(
+                                (a) => (d.id && a.id === d.id) || a.title === d.title
+                              );
+                              const endCheck = hasScheduledDriveEnded(d, catalogMatch);
                               const canMark = d.status !== 'Attended' && !cancelled && endCheck.ended;
 
                               return (

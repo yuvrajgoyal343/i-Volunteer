@@ -14,9 +14,12 @@ export function useLazyList(items, { initialCount = 6, step = 6, resetKey = '' }
     const el = sentinelRef.current;
     if (!el) return;
 
+    let didTrigger = false;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
+        if (!didTrigger && entries.some((entry) => entry.isIntersecting)) {
+          didTrigger = true;
+          observer.disconnect();
           setBatchState((prev) => ({
             key: resetKey,
             extra: (prev.key === resetKey ? prev.extra : 0) + step
@@ -28,7 +31,7 @@ export function useLazyList(items, { initialCount = 6, step = 6, resetKey = '' }
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, resetKey, step]);
+  }, [hasMore, visibleCount, resetKey, step]);
 
   const loadMore = () => {
     setBatchState((prev) => ({

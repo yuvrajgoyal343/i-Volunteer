@@ -5,8 +5,7 @@ import { donationTypeLabels } from '../../appData';
 import {
   DONATION_CERT_MILESTONE,
   downloadDonorCertificatePng,
-  getMilestoneEligibleDonations,
-  isCompletedDonationStatus
+  getMilestoneEligibleDonations
 } from '../../utils/printableExport';
 
 function formatDisplayDate() {
@@ -34,7 +33,7 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
 
   const completedDonations = getMilestoneEligibleDonations(donations);
   const totalDonations = completedDonations.length;
-  const deliveredCount = completedDonations.filter((d) => isCompletedDonationStatus(d.status)).length;
+  const deliveredCount = completedDonations.length;
   const isEligible = totalDonations >= DONATION_CERT_MILESTONE;
   const ngoCount = new Set(
     completedDonations.map((d) => d.ngoName || (d.ngoId ? String(d.ngoId) : '')).filter(Boolean)
@@ -101,7 +100,7 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
           <div style={{ padding: 'var(--space-8)', textAlign: 'center' }}>
             <h4 style={{ marginBottom: 'var(--space-2)' }}>Certificate Locked</h4>
             <p style={{ color: 'var(--color-text-secondary)', margin: 0 }}>
-              Complete at least {DONATION_CERT_MILESTONE} donations to unlock your Donor Milestone Certificate ({totalDonations} / {DONATION_CERT_MILESTONE} so far).
+              Complete at least {DONATION_CERT_MILESTONE} delivered donations to unlock your Donor Milestone Certificate ({totalDonations} / {DONATION_CERT_MILESTONE} delivered so far).
             </p>
           </div>
         ) : (
@@ -130,7 +129,7 @@ export default function DonorCertificateModal({ user, donations = [], onClose })
               </div>
 
               <p className="cert-statement">
-                In grateful appreciation of completing <strong>{totalDonations} material donations</strong>{' '}
+                In grateful appreciation of completing <strong>{totalDonations} delivered material donations</strong>{' '}
                 through iVolunteer, supporting families, children, and elderly residents across verified NGOs
                 and shelters in Chandigarh Tricity &amp; Punjab.
               </p>

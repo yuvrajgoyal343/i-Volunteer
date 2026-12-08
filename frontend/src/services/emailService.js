@@ -11,6 +11,7 @@ const SEND_TIMEOUT_MS = 8000;
 
 const inMemoryTimestamps = new Map();
 const inFlightRequests = new Map();
+const pendingTimeoutKeys = new Set();
 
 let customConfig = null;
 
@@ -24,6 +25,7 @@ export function configureEmailService(overrides = null) {
 export function resetEmailServiceState() {
   inMemoryTimestamps.clear();
   inFlightRequests.clear();
+  pendingTimeoutKeys.clear();
   try {
     if (typeof sessionStorage !== 'undefined') {
       const keysToRemove = [];
@@ -47,6 +49,7 @@ export function clearWelcomeEmailThrottle(email) {
   if (typeof email !== 'string' || !email.trim()) return;
   const dedupeKey = `welcome:${email.trim().toLowerCase()}`;
   inMemoryTimestamps.delete(dedupeKey);
+  pendingTimeoutKeys.delete(dedupeKey);
   try {
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem(`${STORAGE_PREFIX}${dedupeKey}`);
@@ -165,6 +168,15 @@ async function sendTemplateEmail({
     return inFlightRequests.get(normalizedKey);
   }
 
+  if (pendingTimeoutKeys.has(normalizedKey)) {
+    if (!customConfig?.quiet) {
+      console.warn(
+        `[iVolunteer EmailJS] Skipped send: previous request for ${normalizedKey} timed out and may still be completing on the server.`
+      );
+    }
+    return { sent: false, reason: 'throttled' };
+  }
+
   const lastSentAt = getLastSentAt(normalizedKey);
   const now = getNow();
   if (lastSentAt !== null && now - lastSentAt < throttleMs) {
@@ -177,11 +189,15 @@ async function sendTemplateEmail({
   }
 
   const requestPromise = (async () => {
+    let timedOut = false;
+    let sendPromise;
     try {
       const sender = getSenderFn();
-      const sendCall = sender(config.serviceId, config.templateId, templateParams, {
-        publicKey: config.publicKey
-      });
+      sendPromise = Promise.resolve(
+        sender(config.serviceId, config.templateId, templateParams, {
+          publicKey: config.publicKey
+        })
+      );
 
       let response;
       const timeoutMs = typeof customConfig?.timeoutMs === 'number' ? customConfig.timeoutMs : SEND_TIMEOUT_MS;
@@ -189,16 +205,24 @@ async function sendTemplateEmail({
         let timerId;
         try {
           response = await Promise.race([
-            sendCall,
+            sendPromise,
             new Promise((_, reject) => {
-              timerId = setTimeout(() => reject(new Error('Email request timed out.')), timeoutMs);
+              timerId = setTimeout(() => {
+                timedOut = true;
+                pendingTimeoutKeys.add(normalizedKey);
+                reject(new Error('Email request timed out.'));
+              }, timeoutMs);
             })
           ]);
         } finally {
           clearTimeout(timerId);
         }
+
+        if (timedOut) {
+          // Handle late settlement cleanly after client timeout without throwing unhandled rejections.
+        }
       } else {
-        response = await sendCall;
+        response = await sendPromise;
       }
 
       recordSentAt(normalizedKey, getNow());
@@ -210,6 +234,20 @@ async function sendTemplateEmail({
       }
       return { sent: true, reason: 'ok', status: response?.status };
     } catch (error) {
+      if (timedOut && sendPromise) {
+        sendPromise
+          .then(
+            () => {
+              recordSentAt(normalizedKey, getNow());
+            },
+            () => {
+              // Underlying request failed after timeout; safe to clear pending lock below.
+            }
+          )
+          .finally(() => {
+            pendingTimeoutKeys.delete(normalizedKey);
+          });
+      }
       const message = error?.text || error?.message || (typeof error === 'string' ? error : 'Email delivery failed.');
       if (!customConfig?.quiet) {
         console.error('[iVolunteer EmailJS] Email send failed:', error?.status || '', message);

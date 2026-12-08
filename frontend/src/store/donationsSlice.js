@@ -20,11 +20,20 @@ function readStoredDonations() {
 }
 
 function writeStoredDonations(donations) {
+  const serialized = JSON.stringify(donations);
   try {
-    localStorage.setItem(DONATIONS_STORAGE_KEY, JSON.stringify(donations));
-    localStorage.setItem('ivolunteer_mock_donations_v2', JSON.stringify(donations));
+    localStorage.setItem(DONATIONS_STORAGE_KEY, serialized);
+  } catch (error) {
+    throw new Error(error?.message || 'Unable to save donation to browser storage. Please ensure storage is enabled and not full.');
+  }
+  try {
+    localStorage.setItem('ivolunteer_mock_donations_v2', serialized);
   } catch {
-    // Gracefully handle storage quota or access issues
+    try {
+      localStorage.removeItem('ivolunteer_mock_donations_v2');
+    } catch {
+      // Ignore cleanup errors for legacy mirror key
+    }
   }
 }
 
@@ -79,6 +88,7 @@ const donationsSlice = createSlice({
   initialState: {
     items: [],
     userId: null,
+    activeLoadRequestId: null,
     status: 'idle',
     error: null
   },
@@ -86,22 +96,30 @@ const donationsSlice = createSlice({
     clearDonations(state) {
       state.items = [];
       state.userId = null;
+      state.activeLoadRequestId = null;
       state.status = 'idle';
       state.error = null;
     }
   },
   extraReducers: (builder) => {
     builder
-      .addCase(loadDonations.pending, (state) => {
+      .addCase(loadDonations.pending, (state, action) => {
+        state.userId = action.meta.arg;
+        state.activeLoadRequestId = action.meta.requestId;
         state.status = 'loading';
         state.error = null;
       })
       .addCase(loadDonations.fulfilled, (state, action) => {
+        if (state.activeLoadRequestId !== action.meta.requestId || state.userId !== action.meta.arg) {
+          return;
+        }
         state.items = action.payload;
-        state.userId = action.meta.arg;
         state.status = 'succeeded';
       })
       .addCase(loadDonations.rejected, (state, action) => {
+        if (state.activeLoadRequestId !== action.meta.requestId || state.userId !== action.meta.arg) {
+          return;
+        }
         state.status = 'failed';
         state.error = action.payload || action.error.message || 'Failed to load saved donations.';
       })

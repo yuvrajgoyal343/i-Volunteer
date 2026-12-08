@@ -31,9 +31,8 @@ const INITIAL_USERS = [
       interests: ['foodDrive', 'clothingDrive', 'teaching'],
       skills: ['Community Outreach', 'Logistics Coordination', 'First Aid'],
       badges: [
-        { name: 'First Drive', icon: '', desc: 'Attended first community drive' },
-        { name: 'Community Star', icon: '', desc: 'Completed over 25 volunteer hours' },
-        { name: 'Tricity Champion', icon: '', desc: 'Active volunteer in Chandigarh & Punjab region' }
+        { name: 'First Drive', icon: '', desc: 'Attended your first community volunteer drive!' },
+        { name: 'Community Helper', icon: '', desc: 'Logged 5+ volunteer hours on iVolunteer.' }
       ],
       upcomingDrives: [
         {
@@ -325,10 +324,20 @@ function getStoredUsers() {
 }
 
 function saveStoredUsers(users) {
+  const serialized = JSON.stringify(users);
   try {
-    localStorage.setItem(LS_USERS, JSON.stringify(users));
-    localStorage.setItem('ivolunteer_mock_users_v2', JSON.stringify(users));
-  } catch { /* storage full or blocked */ }
+    localStorage.setItem(LS_USERS, serialized);
+  } catch (error) {
+    throw createError(
+      error?.message || 'Unable to save user data to browser storage. Please ensure storage is enabled and not full.',
+      500
+    );
+  }
+  try {
+    localStorage.setItem('ivolunteer_mock_users_v2', serialized);
+  } catch {
+    try { localStorage.removeItem('ivolunteer_mock_users_v2'); } catch { /* ignore */ }
+  }
 }
 
 function getStoredDonations() {
@@ -341,10 +350,20 @@ function getStoredDonations() {
 }
 
 function saveStoredDonations(donations) {
+  const serialized = JSON.stringify(donations);
   try {
-    localStorage.setItem(LS_DONATIONS, JSON.stringify(donations));
-    localStorage.setItem('ivolunteer_mock_donations_v2', JSON.stringify(donations));
-  } catch { /* storage full or blocked */ }
+    localStorage.setItem(LS_DONATIONS, serialized);
+  } catch (error) {
+    throw createError(
+      error?.message || 'Unable to save donation data to browser storage. Please ensure storage is enabled and not full.',
+      500
+    );
+  }
+  try {
+    localStorage.setItem('ivolunteer_mock_donations_v2', serialized);
+  } catch {
+    try { localStorage.removeItem('ivolunteer_mock_donations_v2'); } catch { /* ignore */ }
+  }
 }
 
 function getCurrentUserId() {
@@ -393,14 +412,76 @@ function isRecurringDate(dateValue) {
   return typeof dateValue === 'string' && dateValue.trim().toLowerCase().startsWith('every');
 }
 
-function parseTimeToMinutes(raw) {
-  if (!raw) return null;
-  const match = String(raw).trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+function parseValidCalendarDate(dateStr) {
+  if (typeof dateStr !== 'string') return null;
+  const trimmed = dateStr.trim();
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/);
   if (!match) return null;
-  let hours = parseInt(match[1], 10);
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const day = parseInt(match[3], 10);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const candidate = new Date(year, month - 1, day);
+  if (
+    candidate.getFullYear() !== year ||
+    candidate.getMonth() !== month - 1 ||
+    candidate.getDate() !== day
+  ) {
+    return null;
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+function shiftCalendarDateStr(yyyyMmDd, daysOffset) {
+  const valid = parseValidCalendarDate(yyyyMmDd);
+  if (!valid) return null;
+  const [y, m, d] = valid.split('-').map((n) => parseInt(n, 10));
+  const shifted = new Date(y, m - 1, d + daysOffset);
+  return formatLocalDate(shifted);
+}
+
+function extractRecurringDays(dateStr) {
+  if (typeof dateStr !== 'string') return [];
+  const lower = dateStr.toLowerCase();
+  const dayMap = {
+    sunday: 0,
+    monday: 1,
+    tuesday: 2,
+    wednesday: 3,
+    thursday: 4,
+    friday: 5,
+    saturday: 6
+  };
+  const targetDays = Object.entries(dayMap)
+    .filter(([name]) => lower.includes(name))
+    .map(([, idx]) => idx);
+  if (targetDays.length > 0) return targetDays;
+  if (/\bweekdays?\b/.test(lower)) return [1, 2, 3, 4, 5];
+  if (/\bweekends?\b/.test(lower)) return [0, 6];
+  return [];
+}
+
+function doesDateMatchRecurringSchedule(dateStr, scheduleStr) {
+  const validDate = parseValidCalendarDate(dateStr);
+  if (!validDate) return false;
+  if (typeof scheduleStr !== 'string' || !isRecurringDate(scheduleStr)) return true;
+  const targetDays = extractRecurringDays(scheduleStr);
+  if (targetDays.length === 0) return true;
+  const [y, m, d] = validDate.split('-').map((n) => parseInt(n, 10));
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  return targetDays.includes(dayOfWeek);
+}
+
+function parseTimeToken(raw) {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  const match = trimmed.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!match) return null;
+  const rawHours = parseInt(match[1], 10);
   const mins = match[2] ? parseInt(match[2], 10) : 0;
   const meridiem = match[3] ? match[3].toUpperCase() : null;
   if (mins < 0 || mins > 59) return null;
+  let hours = rawHours;
   if (meridiem) {
     if (hours < 1 || hours > 12) return null;
     if (meridiem === 'AM' && hours === 12) hours = 0;
@@ -408,40 +489,122 @@ function parseTimeToMinutes(raw) {
   } else if (hours < 0 || hours > 23) {
     return null;
   }
-  return hours * 60 + mins;
+  const hasExplicit24hFormat = !meridiem && (rawHours >= 13 || rawHours === 0 || /^\d{2}:\d{2}$/.test(trimmed));
+  return {
+    rawHours,
+    mins,
+    meridiem,
+    totalMins: hours * 60 + mins,
+    hasExplicit24hFormat,
+    hasColonOrMeridiem: Boolean(match[2] || meridiem)
+  };
 }
 
-function extractTimeRangeMinutes(text) {
+function applyMeridiem(rawHours, mins, meridiem) {
+  if (rawHours < 1 || rawHours > 12) return null;
+  let h = rawHours;
+  if (meridiem === 'AM' && h === 12) h = 0;
+  if (meridiem === 'PM' && h !== 12) h += 12;
+  return h * 60 + mins;
+}
+
+function extractTimeRangeInfo(text) {
   if (typeof text !== 'string') return null;
-  const rangeMatch = text.match(/(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)\s*[-–to]+\s*(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)/i);
+  const rangeMatch = text.match(/(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)\s*(?:[-–]|\bto\b)\s*(\d{1,2}(?::\d{2})?\s*(?:AM|PM)?)/i);
   if (!rangeMatch) return null;
-  const startRaw = rangeMatch[1].trim();
-  const endRaw = rangeMatch[2].trim();
-  if (!startRaw.includes(':') && !/AM|PM/i.test(startRaw) && !endRaw.includes(':') && !/AM|PM/i.test(endRaw)) {
+  const startToken = parseTimeToken(rangeMatch[1]);
+  const endToken = parseTimeToken(rangeMatch[2]);
+  if (!startToken || !endToken) return null;
+  if (!startToken.hasColonOrMeridiem && !endToken.hasColonOrMeridiem) {
     return null;
   }
-  const startMins = parseTimeToMinutes(startRaw);
-  const endMins = parseTimeToMinutes(endRaw);
-  if (startMins === null || endMins === null) return null;
-  return { startMins, endMins };
+
+  let startMins = startToken.totalMins;
+  let endMins = endToken.totalMins;
+  let isAmbiguous = false;
+
+  if (!startToken.meridiem && endToken.meridiem && startToken.rawHours >= 1 && startToken.rawHours <= 12) {
+    const sameMeridiem = applyMeridiem(startToken.rawHours, startToken.mins, endToken.meridiem);
+    const otherMeridiem = applyMeridiem(startToken.rawHours, startToken.mins, endToken.meridiem === 'PM' ? 'AM' : 'PM');
+    const sameDiff = sameMeridiem !== null ? endMins - sameMeridiem : -1;
+    const otherDiff = otherMeridiem !== null ? endMins - otherMeridiem : -1;
+    if (sameDiff > 0 && sameDiff <= 12 * 60) {
+      startMins = sameMeridiem;
+    } else if (otherDiff > 0 && otherDiff <= 12 * 60) {
+      startMins = otherMeridiem;
+    } else if (sameMeridiem !== null) {
+      startMins = sameMeridiem;
+    }
+  } else if (startToken.meridiem && !endToken.meridiem && endToken.rawHours >= 1 && endToken.rawHours <= 12) {
+    const sameMeridiem = applyMeridiem(endToken.rawHours, endToken.mins, startToken.meridiem);
+    const otherMeridiem = applyMeridiem(endToken.rawHours, endToken.mins, startToken.meridiem === 'PM' ? 'AM' : 'PM');
+    const sameDiff = sameMeridiem !== null ? sameMeridiem - startMins : -1;
+    const otherDiff = otherMeridiem !== null ? otherMeridiem - startMins : -1;
+    if (sameDiff > 0 && sameDiff <= 12 * 60) {
+      endMins = sameMeridiem;
+    } else if (otherDiff > 0 && otherDiff <= 12 * 60) {
+      endMins = otherMeridiem;
+    } else {
+      isAmbiguous = true;
+    }
+  } else if (!startToken.meridiem && !endToken.meridiem) {
+    if (startToken.rawHours < 13 && endToken.rawHours < 13 && startToken.rawHours !== 0 && endToken.rawHours !== 0) {
+      isAmbiguous = true;
+    }
+  }
+
+  return {
+    startMins,
+    endMins,
+    wrapsMidnight: endMins <= startMins,
+    isAmbiguous
+  };
 }
 
-function extractEndMinutesFromSource(src) {
+function extractEndInfoFromSource(src) {
   if (!src || typeof src !== 'object') return null;
-  if (src.scheduledEndTime) {
-    const mins = parseTimeToMinutes(src.scheduledEndTime);
-    if (mins !== null) return mins;
+
+  for (const field of [src.scheduledEndTime, src.endTime]) {
+    if (field !== undefined && field !== null && String(field).trim() !== '') {
+      const token = parseTimeToken(field);
+      if (token && (token.meridiem || token.hasExplicit24hFormat)) {
+        const range = extractTimeRangeInfo(src.time) || extractTimeRangeInfo(src.date);
+        const startToken = !range && typeof src.time === 'string' ? parseTimeToken(src.time) : null;
+        const startMins = range ? range.startMins : (startToken ? startToken.totalMins : null);
+        return {
+          endMins: token.totalMins,
+          wrapsMidnight: startMins !== null && token.totalMins <= startMins
+        };
+      }
+      return null;
+    }
   }
-  if (src.endTime) {
-    const mins = parseTimeToMinutes(src.endTime);
-    if (mins !== null) return mins;
+
+  const range = extractTimeRangeInfo(src.time) || extractTimeRangeInfo(src.date);
+  if (range) {
+    if (range.isAmbiguous) return null;
+    return { endMins: range.endMins, wrapsMidnight: range.wrapsMidnight };
   }
-  const range = extractTimeRangeMinutes(src.time) || extractTimeRangeMinutes(src.date);
-  if (range) return range.endMins;
+
+  // Single start time without an end time is ambiguous unless paired with a valid scheduled duration
   if (typeof src.time === 'string') {
-    const single = parseTimeToMinutes(src.time);
-    if (single !== null) return single;
+    const startToken = parseTimeToken(src.time);
+    const duration = Number(src.durationHours ?? src.hours);
+    if (
+      startToken &&
+      (startToken.meridiem || startToken.hasExplicit24hFormat) &&
+      Number.isFinite(duration) &&
+      duration > 0 &&
+      duration <= 12
+    ) {
+      const rawEnd = Math.round(startToken.totalMins + duration * 60);
+      return {
+        endMins: rawEnd % (24 * 60),
+        wrapsMidnight: rawEnd >= 24 * 60
+      };
+    }
   }
+
   return null;
 }
 
@@ -467,10 +630,10 @@ export function resolveScheduledDriveHours(driveMatch, catalogDrive) {
     }
   }
   const range =
-    extractTimeRangeMinutes(driveMatch?.time) ||
-    extractTimeRangeMinutes(driveMatch?.date) ||
-    extractTimeRangeMinutes(catalogDrive?.time) ||
-    extractTimeRangeMinutes(catalogDrive?.date);
+    extractTimeRangeInfo(driveMatch?.time) ||
+    extractTimeRangeInfo(driveMatch?.date) ||
+    extractTimeRangeInfo(catalogDrive?.time) ||
+    extractTimeRangeInfo(catalogDrive?.date);
   if (range) {
     let diff = range.endMins - range.startMins;
     if (diff <= 0) diff += 24 * 60;
@@ -480,48 +643,31 @@ export function resolveScheduledDriveHours(driveMatch, catalogDrive) {
   return null;
 }
 
-function computeRecurringNextSchedule(dateStr, now = new Date()) {
+function computeRecurringNextSchedule(dateStr, now = new Date(), excludedDates = new Set()) {
   if (!isRecurringDate(dateStr)) return { scheduledDate: null, scheduledEndTime: null };
-  const lower = dateStr.toLowerCase();
-  const range = extractTimeRangeMinutes(dateStr);
-  let endMins = range ? range.endMins : null;
-  if (endMins === null) {
-    if (lower.includes('morning')) endMins = 12 * 60;
-    else if (lower.includes('afternoon')) endMins = 16 * 60;
-    else if (lower.includes('evening')) endMins = 20 * 60;
-    else if (lower.includes('night')) endMins = 22 * 60;
-  }
+  const range = extractTimeRangeInfo(dateStr);
+  const explicitEndMins = range && !range.isAmbiguous ? range.endMins : null;
 
-  const dayMap = {
-    sunday: 0,
-    monday: 1,
-    tuesday: 2,
-    wednesday: 3,
-    thursday: 4,
-    friday: 5,
-    saturday: 6
-  };
-  const targetDays = Object.entries(dayMap)
-    .filter(([name]) => lower.includes(name))
-    .map(([, idx]) => idx);
-
+  const targetDays = extractRecurringDays(dateStr);
   const nowMins = now.getHours() * 60 + now.getMinutes();
 
-  for (let offset = 0; offset <= 7; offset += 1) {
+  for (let offset = 0; offset <= 14; offset += 1) {
     const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const candidateStr = formatLocalDate(candidate);
     const matchesDay = targetDays.length === 0 || targetDays.includes(candidate.getDay());
     if (!matchesDay) continue;
-    if (offset === 0 && endMins !== null && nowMins >= endMins) continue;
+    if (excludedDates.has(candidateStr)) continue;
+    if (offset === 0 && explicitEndMins !== null && !range.wrapsMidnight && nowMins >= explicitEndMins) continue;
     return {
-      scheduledDate: formatLocalDate(candidate),
-      scheduledEndTime: endMins !== null ? formatMinutesAsHHMM(endMins) : null
+      scheduledDate: candidateStr,
+      scheduledEndTime: explicitEndMins !== null ? formatMinutesAsHHMM(explicitEndMins) : null
     };
   }
 
   const fallback = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return {
     scheduledDate: formatLocalDate(fallback),
-    scheduledEndTime: endMins !== null ? formatMinutesAsHHMM(endMins) : null
+    scheduledEndTime: explicitEndMins !== null ? formatMinutesAsHHMM(explicitEndMins) : null
   };
 }
 
@@ -533,53 +679,72 @@ export function isCancelledDrive(...sources) {
   });
 }
 
-export function hasScheduledDriveEnded(driveMatch, catalogDrive, now = new Date()) {
-  const effectiveDate = driveMatch?.scheduledDate || driveMatch?.date || catalogDrive?.date;
+export function hasScheduledDriveEnded(driveMatch, catalogDrive, now = new Date(), occurrenceDateOverride = null) {
+  const effectiveDate = occurrenceDateOverride || driveMatch?.scheduledDate || driveMatch?.date || catalogDrive?.date;
   const today = formatLocalDate(now);
   const nowMins = now.getHours() * 60 + now.getMinutes();
 
-  const isoSource = [driveMatch?.endAt, driveMatch?.date, catalogDrive?.endAt, catalogDrive?.date].find(
-    (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v.trim())
-  );
-  if (isoSource) {
-    const dt = new Date(isoSource.trim());
-    if (!Number.isNaN(dt.getTime())) {
-      if (now.getTime() < dt.getTime()) {
-        return { ended: false, reason: "This drive hasn't taken place yet." };
+  if (!occurrenceDateOverride) {
+    const explicitEndAt = [driveMatch?.endAt, catalogDrive?.endAt].find(
+      (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v.trim())
+    );
+    if (explicitEndAt) {
+      const dt = new Date(explicitEndAt.trim());
+      if (!Number.isNaN(dt.getTime())) {
+        if (now.getTime() < dt.getTime()) {
+          const endDate = formatLocalDate(dt);
+          return {
+            ended: false,
+            reason: endDate > today ? "This drive hasn't taken place yet." : 'Attendance can only be marked after the scheduled drive has ended.'
+          };
+        }
+        return { ended: true };
       }
-      return { ended: true };
     }
   }
 
-  const endMins = extractEndMinutesFromSource(driveMatch) ?? extractEndMinutesFromSource(catalogDrive);
+  const endInfo = extractEndInfoFromSource(driveMatch) ?? extractEndInfoFromSource(catalogDrive);
 
   if (typeof effectiveDate === 'string') {
-    const dateMatch = effectiveDate.trim().match(/^(\d{4}-\d{2}-\d{2})/);
-    if (dateMatch) {
-      const datePart = dateMatch[1];
+    const datePart = parseValidCalendarDate(effectiveDate);
+    if (datePart) {
       if (datePart > today) {
         return { ended: false, reason: "This drive hasn't taken place yet." };
       }
-      if (datePart === today && endMins !== null && nowMins < endMins) {
-        return { ended: false, reason: 'Attendance can only be marked after the scheduled drive has ended.' };
+
+      if (endInfo?.wrapsMidnight) {
+        const endDatePart = shiftCalendarDateStr(datePart, 1);
+        if (endDatePart > today || (endDatePart === today && nowMins < endInfo.endMins)) {
+          return { ended: false, reason: 'Attendance can only be marked after the scheduled drive has ended.' };
+        }
+        return { ended: true };
       }
+
+      if (datePart === today) {
+        // Require a known unambiguous end time before allowing same-day attendance
+        if (!endInfo || nowMins < endInfo.endMins) {
+          return { ended: false, reason: 'Attendance can only be marked after the scheduled drive has ended.' };
+        }
+        return { ended: true };
+      }
+
       return { ended: true };
     }
   }
 
-  if (driveMatch && endMins !== null && nowMins < endMins) {
-    return { ended: false, reason: 'Attendance can only be marked after the scheduled drive has ended.' };
-  }
-
-  return { ended: true };
+  return { ended: false, reason: 'A valid past drive occurrence date is required before marking attendance.' };
 }
 
 function isDriveSameIdentifier(entry, driveId, driveTitle) {
   if (!entry || typeof entry !== 'object') return false;
   const entryId = entry.id ?? entry.driveId;
+  const hasDriveId = driveId !== undefined && driveId !== null && String(driveId).trim() !== '';
+  const hasEntryId = entryId !== undefined && entryId !== null && String(entryId).trim() !== '';
   const entryTitle = String(entry.title ?? entry.driveTitle ?? '').trim().toLowerCase();
   const targetTitle = String(driveTitle || '').trim().toLowerCase();
-  if (driveId !== undefined && driveId !== null && entryId !== undefined && entryId !== null && Number(entryId) === Number(driveId)) {
+  if (hasDriveId && hasEntryId) {
+    if (String(entryId).trim() !== String(driveId).trim()) return false;
+    if (targetTitle && entryTitle && entryTitle !== targetTitle) return false;
     return true;
   }
   return Boolean(targetTitle && entryTitle && entryTitle === targetTitle);
@@ -604,6 +769,40 @@ function dedupeAttendedHistory(attendedDrives) {
   return result;
 }
 
+const MILESTONE_BADGE_NAMES = new Set([
+  'First Drive',
+  'Community Helper',
+  'Drive Regular',
+  'Drive Pro',
+  'Community Star',
+  'Tricity Champion'
+]);
+
+function dedupeAndReconcileBadges(sub) {
+  const stats = getVolunteerContributionStats(sub);
+  const completedCount = stats.completedDrivesCount;
+  const totalHours = stats.totalHours;
+
+  const earnedMilestoneSet = new Set();
+  if (completedCount >= 1 && totalHours > 0) earnedMilestoneSet.add('First Drive');
+  if (totalHours >= 5) earnedMilestoneSet.add('Community Helper');
+  if (completedCount >= 5 && totalHours > 0) earnedMilestoneSet.add('Drive Regular');
+  if (completedCount >= 10 && totalHours > 0) earnedMilestoneSet.add('Drive Pro');
+  if (totalHours >= 25) earnedMilestoneSet.add('Community Star');
+  if (totalHours >= 50) earnedMilestoneSet.add('Tricity Champion');
+
+  const seenNames = new Set();
+  const reconciled = [];
+  for (const badge of (Array.isArray(sub.badges) ? sub.badges : [])) {
+    const name = String(badge?.name || '').trim();
+    if (!name || seenNames.has(name.toLowerCase())) continue;
+    if (MILESTONE_BADGE_NAMES.has(name) && !earnedMilestoneSet.has(name)) continue;
+    seenNames.add(name.toLowerCase());
+    reconciled.push(badge);
+  }
+  sub.badges = reconciled;
+}
+
 function syncVolunteerStats(sub) {
   if (!sub || typeof sub !== 'object') return sub;
   const cleanedAttended = dedupeAttendedHistory(sub.attendedDrives);
@@ -611,13 +810,15 @@ function syncVolunteerStats(sub) {
   const stats = getVolunteerContributionStats(sub);
   sub.hoursContributed = stats.totalHours;
   sub.drivesAttended = cleanedAttended.length;
+  dedupeAndReconcileBadges(sub);
+  awardVolunteerBadges(sub);
   return sub;
 }
 
 function awardVolunteerBadges(sub) {
-  const badgesBefore = sub.badges || [];
+  const badgesBefore = Array.isArray(sub.badges) ? sub.badges : [];
   const nextBadges = [...badgesBefore];
-  const hasBadge = (name) => nextBadges.some(b => b.name === name);
+  const hasBadge = (name) => nextBadges.some(b => String(b?.name || '').trim().toLowerCase() === name.toLowerCase());
   const stats = getVolunteerContributionStats(sub);
   const completedCount = stats.completedDrivesCount;
   const totalHours = stats.totalHours;
@@ -628,10 +829,10 @@ function awardVolunteerBadges(sub) {
   if (totalHours >= 5 && !hasBadge('Community Helper')) {
     nextBadges.push({ name: 'Community Helper', icon: '', desc: 'Logged 5+ volunteer hours on iVolunteer.' });
   }
-  if (completedCount >= 5 && !hasBadge('Drive Regular')) {
+  if (completedCount >= 5 && totalHours > 0 && !hasBadge('Drive Regular')) {
     nextBadges.push({ name: 'Drive Regular', icon: '', desc: 'Attended 5 drives — a reliable iVolunteer!' });
   }
-  if (completedCount >= 10 && !hasBadge('Drive Pro')) {
+  if (completedCount >= 10 && totalHours > 0 && !hasBadge('Drive Pro')) {
     nextBadges.push({ name: 'Drive Pro', icon: '', desc: '10+ drives attended — true dedication!' });
   }
   if (totalHours >= 25 && !hasBadge('Community Star')) {
@@ -995,7 +1196,14 @@ const api = {
         }
       }
 
-      const recurringSchedule = isRecurringDrive ? computeRecurringNextSchedule(drive.date) : { scheduledDate: null, scheduledEndTime: null };
+      const attendedDatesForDrive = new Set(
+        (user.volunteerSubProfile.attendedDrives || [])
+          .filter((d) => isDriveSameIdentifier(d, drive.id, drive.title) && d.date)
+          .map((d) => String(d.date))
+      );
+      const recurringSchedule = isRecurringDrive
+        ? computeRecurringNextSchedule(drive.date, new Date(), attendedDatesForDrive)
+        : { scheduledDate: null, scheduledEndTime: null };
       const driveEntry = {
         id: drive.id,
         title: drive.title,
@@ -1079,42 +1287,74 @@ const api = {
         : sub.upcomingDrives.findIndex(d => isDriveSameIdentifier(d, driveId, driveTitle));
       const driveMatch = upcomingIdx !== -1 ? sub.upcomingDrives[upcomingIdx] : null;
 
+      const zeroHourAttendedFallback = !driveMatch
+        ? sub.attendedDrives.find(
+            (d) => isDriveSameIdentifier(d, driveId, driveTitle) && !isCancelledDrive(d) && !(Number(d.hoursLogged) > 0)
+          )
+        : null;
+
       const catalogDrive = volunteerActivities.find(
-        a => isDriveSameIdentifier(a, driveId, driveTitle)
+        a => isDriveSameIdentifier(a, driveId ?? driveMatch?.id ?? zeroHourAttendedFallback?.driveId, driveTitle ?? driveMatch?.title ?? zeroHourAttendedFallback?.driveTitle)
       );
 
-      if (!driveMatch && !catalogDrive) {
-        throw createError('Please select a valid registered or verified community drive.', 400);
+      if (!driveMatch && !zeroHourAttendedFallback) {
+        throw createError('You can only log hours for a drive you have registered for.', 400);
       }
 
-      if (isCancelledDrive(body, driveMatch, catalogDrive)) {
+      if (isCancelledDrive(body, driveMatch, zeroHourAttendedFallback, catalogDrive)) {
         throw createError('Cancelled drives do not qualify for volunteer hours.', 400);
       }
 
-      if (driveMatch) {
-        const endCheck = hasScheduledDriveEnded(driveMatch, catalogDrive);
-        if (!endCheck.ended) {
-          throw createError(endCheck.reason, 400);
+      const resolvedDriveId = driveId || driveMatch?.id || zeroHourAttendedFallback?.driveId || catalogDrive?.id;
+      const resolvedDriveTitle =
+        (typeof driveTitle === 'string' && driveTitle.trim()) ||
+        driveMatch?.title ||
+        zeroHourAttendedFallback?.driveTitle ||
+        catalogDrive?.title;
+      const recurringScheduleSource =
+        (isRecurringDate(driveMatch?.date) && driveMatch.date) ||
+        (isRecurringDate(catalogDrive?.date) && catalogDrive.date) ||
+        null;
+      const isRecurringDrive =
+        Boolean(recurringScheduleSource) ||
+        Boolean(driveMatch?.isRecurring) ||
+        Boolean(zeroHourAttendedFallback?.isRecurring);
+
+      const hasExplicitBodyDate =
+        body.date !== undefined && body.date !== null && String(body.date).trim() !== '';
+      let resolvedDate = null;
+
+      if (hasExplicitBodyDate) {
+        const parsedBodyDate = parseValidCalendarDate(String(body.date).trim());
+        if (!parsedBodyDate || isRecurringDate(body.date)) {
+          throw createError('Please provide a valid drive occurrence date (YYYY-MM-DD).', 400);
         }
-      } else if (catalogDrive) {
-        const catalogEndCheck = hasScheduledDriveEnded(null, catalogDrive);
-        if (!catalogEndCheck.ended) {
-          throw createError(catalogEndCheck.reason, 400);
+        const registeredFixedDate =
+          parseValidCalendarDate(driveMatch?.scheduledDate) ||
+          (!isRecurringDate(driveMatch?.date) ? parseValidCalendarDate(driveMatch?.date) : null) ||
+          parseValidCalendarDate(zeroHourAttendedFallback?.date);
+        if (!isRecurringDrive && registeredFixedDate && parsedBodyDate !== registeredFixedDate) {
+          throw createError('The selected date does not match your registered drive date.', 400);
         }
+        if (isRecurringDrive && recurringScheduleSource && !doesDateMatchRecurringSchedule(parsedBodyDate, recurringScheduleSource)) {
+          throw createError('The selected date does not match this recurring drive schedule.', 400);
+        }
+        resolvedDate = parsedBodyDate;
+      } else {
+        resolvedDate =
+          parseValidCalendarDate(zeroHourAttendedFallback?.date) ||
+          parseValidCalendarDate(driveMatch?.scheduledDate) ||
+          (!isRecurringDate(driveMatch?.date) ? parseValidCalendarDate(driveMatch?.date) : null);
       }
 
-      const resolvedDriveId = driveId || driveMatch?.id || catalogDrive?.id;
-      const resolvedDriveTitle = (typeof driveTitle === 'string' && driveTitle.trim()) || driveMatch?.title || catalogDrive?.title;
-      const isRecurringDrive =
-        isRecurringDate(body.date) ||
-        isRecurringDate(driveMatch?.date) ||
-        Boolean(driveMatch?.isRecurring) ||
-        isRecurringDate(catalogDrive?.date);
+      if (!resolvedDate) {
+        throw createError('A valid past drive occurrence date is required before logging hours.', 400);
+      }
 
-      const resolvedDate =
-        (body.date && /^\d{4}-\d{2}-\d{2}/.test(String(body.date).trim()) && !isRecurringDate(body.date) && String(body.date).trim().slice(0, 10)) ||
-        (driveMatch?.scheduledDate) ||
-        (driveMatch?.date && !isRecurringDate(driveMatch.date) ? String(driveMatch.date).trim().slice(0, 10) : todayStr());
+      const endCheck = hasScheduledDriveEnded(driveMatch || zeroHourAttendedFallback, catalogDrive, new Date(), resolvedDate);
+      if (!endCheck.ended) {
+        throw createError(endCheck.reason, 400);
+      }
 
       // Check existing attended records to avoid duplicate logging or double-counting
       const existingAttendedIdx = sub.attendedDrives.findIndex((d) => {
@@ -1134,11 +1374,14 @@ const api = {
           hoursLogged: hrs
         };
         if (upcomingIdx !== -1) {
-          sub.upcomingDrives[upcomingIdx] = {
-            ...sub.upcomingDrives[upcomingIdx],
-            status: 'Attended',
-            hoursLogged: hrs
-          };
+          const matchingUpcoming = sub.upcomingDrives[upcomingIdx];
+          if (!isRecurringDrive || !matchingUpcoming.scheduledDate || matchingUpcoming.scheduledDate === resolvedDate) {
+            sub.upcomingDrives[upcomingIdx] = {
+              ...matchingUpcoming,
+              status: 'Attended',
+              hoursLogged: hrs
+            };
+          }
         }
         syncVolunteerStats(sub);
         const { badges: newBadges, newBadgesEarned } = awardVolunteerBadges(sub);
@@ -1156,7 +1399,13 @@ const api = {
         };
       }
 
-      if (isRecurringDrive && upcomingIdx !== -1 && sub.upcomingDrives[upcomingIdx]?.status === 'Attended' && Number(sub.upcomingDrives[upcomingIdx]?.hoursLogged) > 0) {
+      if (
+        isRecurringDrive &&
+        upcomingIdx !== -1 &&
+        sub.upcomingDrives[upcomingIdx]?.status === 'Attended' &&
+        sub.upcomingDrives[upcomingIdx]?.scheduledDate === resolvedDate &&
+        Number(sub.upcomingDrives[upcomingIdx]?.hoursLogged) > 0
+      ) {
         throw createError('Hours have already been logged for this attended drive.', 409);
       }
 
@@ -1268,7 +1517,6 @@ const api = {
       }
 
       const isRecurringDrive =
-        isRecurringDate(body.date) ||
         isRecurringDate(driveMatch.date) ||
         Boolean(driveMatch.isRecurring) ||
         isRecurringDate(catalogDrive?.date);
@@ -1276,8 +1524,21 @@ const api = {
       const resolvedDriveId = driveId || driveMatch.id || catalogDrive?.id;
       const resolvedDriveTitle = driveTitle || driveMatch.title || catalogDrive?.title;
       const resolvedDate =
-        (driveMatch.scheduledDate) ||
-        (driveMatch.date && !isRecurringDate(driveMatch.date) ? String(driveMatch.date).trim().slice(0, 10) : todayStr());
+        parseValidCalendarDate(driveMatch.scheduledDate) ||
+        (!isRecurringDate(driveMatch.date) ? parseValidCalendarDate(driveMatch.date) : null);
+
+      if (!resolvedDate) {
+        throw createError('A valid past drive occurrence date is required before marking attendance.', 400);
+      }
+      if (isRecurringDrive) {
+        const recurringScheduleSource =
+          (isRecurringDate(driveMatch.date) && driveMatch.date) ||
+          (isRecurringDate(catalogDrive?.date) && catalogDrive.date) ||
+          null;
+        if (recurringScheduleSource && !doesDateMatchRecurringSchedule(resolvedDate, recurringScheduleSource)) {
+          throw createError('The selected date does not match this recurring drive schedule.', 400);
+        }
+      }
 
       // Check duplicate attendance in attendedDrives
       const duplicateAttended = sub.attendedDrives.some((d) => {
@@ -1479,7 +1740,9 @@ const api = {
             deletedIds.push(userId);
             localStorage.setItem(LS_DELETED_DEMO_USER_IDS, JSON.stringify(deletedIds));
           }
-        } catch { /* ignore storage errors */ }
+        } catch (error) {
+          throw createError(error?.message || 'Unable to persist account deletion in browser storage.', 500);
+        }
       }
 
       const donations = getStoredDonations();

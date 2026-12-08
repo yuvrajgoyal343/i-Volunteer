@@ -1,5 +1,5 @@
 // AuthContext.jsx — Global authentication state using React useState (in-memory)
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useDispatch } from 'react-redux';
 import api, { setToken as apiSetToken, clearToken as apiClearToken } from '../api';
 import { clearDonations } from '../store/donationsSlice';
@@ -29,21 +29,33 @@ export function AuthProvider({ children }) {
     return null;
   });
   const [loading, setLoading] = useState(() => Boolean(readStoredSession().token));
+  const requestSeqRef = useRef(0);
+  const activeTokenRef = useRef(token);
 
   // Fetch profile from API using current token/state
   const fetchProfile = useCallback(async () => {
-    const session = readStoredSession();
-    const activeToken = token || session.token;
+    const activeToken = activeTokenRef.current;
     if (!activeToken) {
       setLoading(false);
       return;
     }
+
+    const requestId = ++requestSeqRef.current;
+    const session = readStoredSession();
     try {
-      apiSetToken(activeToken, session.isPersistent);
+      apiSetToken(activeToken, session.token === activeToken ? session.isPersistent : true);
       const res = await api.get('/profile');
+      if (requestSeqRef.current !== requestId || activeTokenRef.current !== activeToken) {
+        return;
+      }
       setUser(res.data);
     } catch (error) {
+      if (requestSeqRef.current !== requestId || activeTokenRef.current !== activeToken) {
+        return;
+      }
       if (error.response?.status === 401 || error.response?.status === 404) {
+        requestSeqRef.current += 1;
+        activeTokenRef.current = null;
         apiClearToken();
         dispatch(clearDonations());
         setToken(null);
@@ -52,18 +64,23 @@ export function AuthProvider({ children }) {
         console.error('Failed to load the authenticated profile.', error);
       }
     } finally {
-      setLoading(false);
+      if (requestSeqRef.current === requestId) {
+        setLoading(false);
+      }
     }
-  }, [dispatch, token]);
+  }, [dispatch]);
 
   // The async request owns loading and profile updates until it settles.
   useEffect(() => {
+    activeTokenRef.current = token;
     // oxlint-disable-next-line react/set-state-in-effect
     fetchProfile();
-  }, [fetchProfile]);
+  }, [fetchProfile, token]);
 
   // Called after successful login or register
   const login = useCallback((newToken, userData, remember = true) => {
+    requestSeqRef.current += 1;
+    activeTokenRef.current = newToken;
     apiSetToken(newToken, remember);
     dispatch(clearDonations());
     setToken(newToken);
@@ -72,6 +89,8 @@ export function AuthProvider({ children }) {
   }, [dispatch]);
 
   const logout = useCallback(() => {
+    requestSeqRef.current += 1;
+    activeTokenRef.current = null;
     apiClearToken();
     dispatch(clearDonations());
     setToken(null);

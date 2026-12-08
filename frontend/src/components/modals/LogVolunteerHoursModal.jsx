@@ -14,6 +14,34 @@ export default function LogVolunteerHoursModal({
   const activeUpcoming = (volSub?.upcomingDrives || []).filter(
     (d) => d.status !== 'Attended' && !isCancelledDrive(d)
   );
+  const zeroHourAttended = (volSub?.attendedDrives || []).filter((d) => {
+    if (isCancelledDrive(d) || Number(d.hoursLogged) > 0) return false;
+    return !activeUpcoming.some(
+      (u) => (u.id && d.driveId && String(u.id) === String(d.driveId)) || (u.title && d.driveTitle && u.title === d.driveTitle)
+    );
+  });
+  const eligibleDriveOptions = [
+    ...activeUpcoming.map((d) => ({
+      key: `up-${d.id ?? d.title}`,
+      id: d.id,
+      title: d.title,
+      date: d.scheduledDate || (!String(d.date || '').trim().toLowerCase().startsWith('every') ? String(d.date || '').slice(0, 10) : ''),
+      location: d.location || 'Chandigarh Tricity',
+      organizer: d.organizer || d.organiser || 'iVolunteer Social Welfare Network',
+      upcomingMatch: d,
+      catalogMatch: volunteerActivities.find((a) => (d.id && a.id === d.id) || a.title === d.title) || null
+    })),
+    ...zeroHourAttended.map((d) => ({
+      key: `att-${d.driveId ?? d.driveTitle}-${d.date || ''}`,
+      id: d.driveId,
+      title: d.driveTitle,
+      date: d.date || '',
+      location: d.location || 'Chandigarh Tricity',
+      organizer: d.organizer || 'iVolunteer Social Welfare Network',
+      upcomingMatch: null,
+      catalogMatch: volunteerActivities.find((a) => (d.driveId && a.id === d.driveId) || a.title === d.driveTitle) || null
+    }))
+  ];
 
   return (
     <div
@@ -67,7 +95,7 @@ export default function LogVolunteerHoursModal({
         <form onSubmit={onSubmit}>
           <div className="form-group" style={{ marginBottom: 'var(--space-4)' }}>
             <label style={{ display: 'block', fontSize: 'var(--font-size-xs)', fontWeight: 600, marginBottom: 4 }}>
-              Select Registered or Verified Community Drive *
+              Select Registered Drive *
             </label>
             <select
               className="form-select"
@@ -75,24 +103,27 @@ export default function LogVolunteerHoursModal({
               value={logForm.driveTitle}
               onChange={(e) => {
                 const title = e.target.value;
-                const selUpcoming = activeUpcoming.find((d) => d.title === title);
-                const selCatalog = volunteerActivities.find((a) => a.title === title);
-                const sel = selUpcoming || selCatalog;
-                const scheduledHours = resolveScheduledDriveHours(selUpcoming, selCatalog);
-                const rawUpcomingDate = selUpcoming?.scheduledDate || (selUpcoming?.date && !String(selUpcoming.date).trim().toLowerCase().startsWith('every') ? selUpcoming.date : '');
+                const selOption = eligibleDriveOptions.find((opt) => opt.title === title);
+                const scheduledHours = selOption
+                  ? resolveScheduledDriveHours(selOption.upcomingMatch, selOption.catalogMatch)
+                  : null;
                 setLogForm((prev) => ({
                   ...prev,
-                  driveId: sel?.id ?? '',
+                  driveId: selOption?.id ?? '',
                   driveTitle: title,
-                  driveDate: rawUpcomingDate,
+                  driveDate: selOption?.date || '',
                   hours: scheduledHours ? String(scheduledHours) : '',
-                  location: sel ? sel.location : prev.location,
-                  organizer: sel ? (sel.organiser || sel.organizer) : prev.organizer
+                  location: selOption ? selOption.location : prev.location,
+                  organizer: selOption ? selOption.organizer : prev.organizer
                 }));
               }}
               required
             >
-              <option value="">Select a community drive from the verified list...</option>
+              <option value="">
+                {eligibleDriveOptions.length > 0
+                  ? 'Select one of your registered drives...'
+                  : 'No eligible registered drives found — RSVP for a drive first'}
+              </option>
               {activeUpcoming.length > 0 && (
                 <optgroup label="Your Registered Drives">
                   {activeUpcoming.map((d) => (
@@ -102,13 +133,15 @@ export default function LogVolunteerHoursModal({
                   ))}
                 </optgroup>
               )}
-              <optgroup label="Verified Community Drives">
-                {volunteerActivities.map((a) => (
-                  <option key={a.id} value={a.title}>
-                    {a.title} ({a.organiser})
-                  </option>
-                ))}
-              </optgroup>
+              {zeroHourAttended.length > 0 && (
+                <optgroup label="Attended Drives Awaiting Hours">
+                  {zeroHourAttended.map((d) => (
+                    <option key={`att-${d.driveId ?? d.driveTitle}-${d.date || ''}`} value={d.driveTitle}>
+                      {d.driveTitle} ({d.date || 'Attended'})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </div>
 
@@ -161,7 +194,7 @@ export default function LogVolunteerHoursModal({
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={logLoading}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={logLoading || eligibleDriveOptions.length === 0}>
               {logLoading ? 'Saving…' : 'Save Volunteer Hours'}
             </button>
           </div>

@@ -12,13 +12,7 @@ export function isCompletedDonationStatus(status) {
 
 export function isEligibleMilestoneDonation(donation) {
   if (!donation || typeof donation !== 'object') return false;
-  const normalized = String(donation.status || '').trim().toLowerCase();
-  return (
-    normalized === 'requested' ||
-    normalized === 'pickedup' ||
-    normalized === 'delivered' ||
-    normalized === 'completed'
-  );
+  return isCompletedDonationStatus(donation.status);
 }
 
 export function dedupeDonations(donations) {
@@ -45,7 +39,7 @@ export function getDeliveredDonations(donations) {
 }
 
 export function getMilestoneEligibleDonations(donations) {
-  return dedupeDonations(donations).filter((d) => isEligibleMilestoneDonation(d));
+  return getDeliveredDonations(donations);
 }
 
 export function isValidAttendedDrive(entry) {
@@ -88,7 +82,18 @@ export function getVolunteerContributionStats(volSub) {
     validAttendedDrives.reduce((sum, item) => sum + Number(item.hoursLogged), 0) * 10
   ) / 10;
   const completedDrivesCount = validAttendedDrives.length;
-  const badgesCount = Array.isArray(volSub?.badges) ? volSub.badges.length : 0;
+  const uniqueBadges = [];
+  const seenBadgeNames = new Set();
+  if (Array.isArray(volSub?.badges)) {
+    for (const badge of volSub.badges) {
+      const badgeName = String(badge?.name || '').trim();
+      const key = badgeName.toLowerCase();
+      if (!badgeName || seenBadgeNames.has(key)) continue;
+      seenBadgeNames.add(key);
+      uniqueBadges.push(badge);
+    }
+  }
+  const badgesCount = uniqueBadges.length;
   const isImpactCertUnlocked = completedDrivesCount >= 1 && totalHours > 0;
 
   return {
@@ -360,15 +365,19 @@ export function downloadDonorCertificatePng({
   if (Array.isArray(donations)) {
     const eligible = getMilestoneEligibleDonations(donations);
     finalCompleted = eligible.length;
-    finalDelivered = eligible.filter((d) => isCompletedDonationStatus(d.status)).length;
+    finalDelivered = eligible.length;
     finalNgoCount = new Set(
       eligible.map((d) => d.ngoName || (d.ngoId ? String(d.ngoId) : '')).filter(Boolean)
     ).size;
-  } else if (finalCompleted < DONATION_CERT_MILESTONE) {
-    return false;
+  } else {
+    if (!Number.isFinite(finalCompleted) || !Number.isFinite(finalDelivered)) return false;
+    finalDelivered = Math.min(finalCompleted, Math.max(0, finalDelivered));
+    if (finalCompleted < DONATION_CERT_MILESTONE || finalDelivered < DONATION_CERT_MILESTONE) {
+      return false;
+    }
   }
 
-  if (finalCompleted < DONATION_CERT_MILESTONE) {
+  if (finalCompleted < DONATION_CERT_MILESTONE || finalDelivered < DONATION_CERT_MILESTONE) {
     return false;
   }
 
@@ -378,7 +387,7 @@ export function downloadDonorCertificatePng({
     eyebrow: '5+ DONATIONS MILESTONE CERTIFICATE',
     recipientName,
     subtitleLine: `Verified Donor Recognition${city ? `  •  ${city}` : ''}`,
-    statement: `In grateful appreciation of completing ${finalCompleted} material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
+    statement: `In grateful appreciation of completing ${finalCompleted} delivered material donations through iVolunteer, uplifting families, children, and elderly residents across verified NGOs and shelters in Chandigarh Tricity & Punjab.`,
     metrics: [
       { label: 'DONATIONS COMPLETED', value: `${finalCompleted}` },
       { label: 'DELIVERED TO NGOS', value: `${finalDelivered}` },
